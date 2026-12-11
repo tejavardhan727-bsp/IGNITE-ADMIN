@@ -29,15 +29,72 @@ const ADMIN_ACTOR_NAME = 'IGNITE 2.0 Admin';
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string;
 const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
 const ADMIN_TOKEN_KEY = 'ignite_admin_access_token';
-const ADMIN_MODULES = ['teams','timeline','pitchingSlots','foodCoupons','announcements','people','helpDesk','eventConfig'] as const;
+const ADMIN_MODULES = ['timeline','pitchingSlots','foodCoupons','announcements','people','helpDesk','eventConfig'] as const;
 
 function adminHeaders(token: string) {
   return { apikey: SUPABASE_KEY, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
 }
 
+
+async function saveFinalistTeamRecord(team: TeamDoc, existingId?: string): Promise<string> {
+  const token = window.localStorage.getItem(ADMIN_TOKEN_KEY);
+  if (!token) throw new Error('Sign in to save finalist changes.');
+  const payload = {
+    registration_id: team.registrationId || null,
+    team_name: team.teamName,
+    track: team.track,
+    project_title: team.projectTitle,
+    project_summary: team.projectAbstract,
+    problem_statement: team.projectTitle,
+    college_name: team.college,
+    department: team.department,
+    registration_status: team.registrationStatus,
+    checked_in: team.checkedIn,
+    leader_email: team.leaderEmail,
+    leader_phone: team.leaderPhone,
+    assigned_pitch_slot_id: team.assignedPitchSlotId || null,
+    assigned_volunteer_id: team.assignedVolunteerId || null,
+    updated_at: new Date().toISOString(),
+  };
+  const base = `${SUPABASE_URL}/rest/v1/finalist_teams`;
+  const isUuid = Boolean(existingId && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(existingId));
+  if (isUuid) {
+    const response = await fetch(`${base}?id=eq.${existingId}`, {
+      method: 'PATCH',
+      headers: { ...adminHeaders(token), Prefer: 'return=representation' },
+      body: JSON.stringify(payload),
+    });
+    if (!response.ok) throw new Error(`Could not update finalist team (${response.status}).`);
+    const rows = await response.json();
+    if (!rows.length) throw new Error('The finalist team was not updated. Check database permissions.');
+    return rows[0].id;
+  }
+  const slug = team.teamName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const response = await fetch(base, {
+    method: 'POST',
+    headers: { ...adminHeaders(token), Prefer: 'return=representation' },
+    body: JSON.stringify({ ...payload, team_slug: slug || `finalist-${Date.now()}`, display_order: 999, technologies: [] }),
+  });
+  if (!response.ok) throw new Error(`Could not create finalist team (${response.status}).`);
+  const rows = await response.json();
+  return rows[0].id;
+}
+
+async function updateFinalistTeamCheckIn(team: TeamDoc, checkedIn: boolean, status: TeamDoc['registrationStatus']) {
+  const token = window.localStorage.getItem(ADMIN_TOKEN_KEY);
+  if (!token) throw new Error('Sign in to save check-in changes.');
+  const response = await fetch(`${SUPABASE_URL}/rest/v1/finalist_teams?id=eq.${team.id}`, {
+    method: 'PATCH',
+    headers: { ...adminHeaders(token), Prefer: 'return=representation' },
+    body: JSON.stringify({ checked_in: checkedIn, registration_status: status, updated_at: new Date().toISOString() }),
+  });
+  if (!response.ok) throw new Error(`Could not save check-in status (${response.status}).`);
+  const rows = await response.json();
+  if (!rows.length) throw new Error('No finalist team was updated.');
+}
+
 async function syncAdminRecords(state: LocalPortalState, token: string) {
   const modules: Array<{ module: string; items: Array<{ key: string; payload: unknown }> }> = [
-    { module: 'teams', items: state.teams.map((item) => ({ key: item.id, payload: item })) },
     { module: 'timeline', items: state.timeline.map((item) => ({ key: item.id, payload: item })) },
     { module: 'pitchingSlots', items: state.pitchingSlots.map((item) => ({ key: item.id, payload: item })) },
     { module: 'foodCoupons', items: state.foodCoupons.map((item) => ({ key: item.id, payload: item })) },
@@ -274,7 +331,6 @@ export function useAdminData() {
         if (cancelled) return;
         setState((prev) => ({
           ...prev,
-          teams: grouped.get('teams')?.length ? grouped.get('teams') as TeamDoc[] : prev.teams,
           timeline: grouped.get('timeline')?.length ? grouped.get('timeline') as TimelineDoc[] : prev.timeline,
           pitchingSlots: grouped.get('pitchingSlots')?.length ? grouped.get('pitchingSlots') as PitchingSlotDoc[] : prev.pitchingSlots,
           foodCoupons: grouped.get('foodCoupons')?.length ? grouped.get('foodCoupons') as FoodCouponDoc[] : prev.foodCoupons,
@@ -390,10 +446,13 @@ export function useAdminData() {
         assignedVolunteerId: truncateStr(team.assignedVolunteerId, 32),
       };
 
+      const savedId = await saveFinalistTeamRecord(sanitized, existingId);
+      sanitized.id = savedId;
+
       setState((prev) => {
-        const exists = prev.teams.some((t) => t.id === id);
+        const exists = prev.teams.some((t) => t.id === savedId);
         const teams = exists
-          ? prev.teams.map((t) => (t.id === id ? sanitized : t))
+          ? prev.teams.map((t) => (t.id === savedId ? sanitized : t))
           : [...prev.teams, sanitized];
         teams.sort((a, b) => a.teamId.localeCompare(b.teamId));
         return {
@@ -468,6 +527,7 @@ export function useAdminData() {
         ? 'Confirmed Finalist'
         : 'Check-In Required';
 
+      await updateFinalistTeamCheckIn(team, nextCheckedIn, nextStatus);
       setState((prev) => ({
         ...prev,
         teams: prev.teams.map((t) =>
@@ -490,6 +550,12 @@ export function useAdminData() {
 
   const deleteTeam = useCallback(
     async (team: TeamDoc) => {
+      const token = window.localStorage.getItem(ADMIN_TOKEN_KEY);
+      if (!token) throw new Error('Sign in to remove finalist teams.');
+      const response = await fetch(`${SUPABASE_URL}/rest/v1/finalist_teams?id=eq.${team.id}`, {
+        method: 'DELETE', headers: adminHeaders(token),
+      });
+      if (!response.ok) throw new Error(`Could not remove finalist team (${response.status}).`);
       setState((prev) => ({
         ...prev,
         teams: prev.teams.filter((t) => t.id !== team.id),
