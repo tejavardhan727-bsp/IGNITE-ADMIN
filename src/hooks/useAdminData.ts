@@ -26,6 +26,52 @@ import {
 const STORAGE_KEY = 'ignite2_admin_portal_v1';
 const ADMIN_ACTOR_UID = 'ignite2-admin';
 const ADMIN_ACTOR_NAME = 'IGNITE 2.0 Admin';
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string;
+const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
+const ADMIN_TOKEN_KEY = 'ignite_admin_access_token';
+const ADMIN_MODULES = ['teams','timeline','pitchingSlots','foodCoupons','announcements','people','helpDesk','eventConfig'] as const;
+
+function adminHeaders(token: string) {
+  return { apikey: SUPABASE_KEY, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+}
+
+async function syncAdminRecords(state: LocalPortalState, token: string) {
+  const modules: Array<{ module: string; items: Array<{ key: string; payload: unknown }> }> = [
+    { module: 'teams', items: state.teams.map((item) => ({ key: item.id, payload: item })) },
+    { module: 'timeline', items: state.timeline.map((item) => ({ key: item.id, payload: item })) },
+    { module: 'pitchingSlots', items: state.pitchingSlots.map((item) => ({ key: item.id, payload: item })) },
+    { module: 'foodCoupons', items: state.foodCoupons.map((item) => ({ key: item.id, payload: item })) },
+    { module: 'announcements', items: state.announcements.map((item) => ({ key: item.id, payload: item })) },
+    { module: 'people', items: state.people.map((item) => ({ key: item.id, payload: item })) },
+    { module: 'helpDesk', items: state.helpDesk.map((item) => ({ key: item.id, payload: item })) },
+    { module: 'eventConfig', items: [{ key: 'global', payload: state.eventConfig }] },
+  ];
+  for (const entry of modules) {
+    const base = `${SUPABASE_URL}/rest/v1/admin_records`;
+    const existingResponse = await fetch(`${base}?select=record_key&module=eq.${entry.module}`, { headers: adminHeaders(token) });
+    if (!existingResponse.ok) throw new Error(`Could not read ${entry.module} (${existingResponse.status}).`);
+    const existing: Array<{ record_key: string }> = await existingResponse.json();
+    const keep = new Set(entry.items.map((item) => item.key));
+    const upsertRows = entry.items.map((item) => ({ module: entry.module, record_key: item.key, payload: item.payload }));
+    if (upsertRows.length) {
+      const saveResponse = await fetch(`${base}?on_conflict=module,record_key`, {
+        method: 'POST',
+        headers: { ...adminHeaders(token), Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify(upsertRows),
+      });
+      if (!saveResponse.ok) throw new Error(`Could not save ${entry.module} (${saveResponse.status}).`);
+    }
+    const stale = existing.filter((row) => !keep.has(row.record_key));
+    for (const row of stale) {
+      const removeUrl = new URL(base);
+      removeUrl.searchParams.set('module', `eq.${entry.module}`);
+      removeUrl.searchParams.set('record_key', `eq.${row.record_key}`);
+      const removeResponse = await fetch(removeUrl.toString(), { method: 'DELETE', headers: adminHeaders(token) });
+      if (!removeResponse.ok) throw new Error(`Could not remove deleted ${entry.module} record (${removeResponse.status}).`);
+    }
+  }
+}
+
 
 interface LocalPortalState {
   teams: TeamDoc[];
@@ -131,6 +177,7 @@ export function useAdminData() {
   const [syncing, setSyncing] = useState(false);
   const [dataLoading, setDataLoading] = useState(true);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [recordsLoaded, setRecordsLoaded] = useState(false);
 
   const notify = useCallback((msg: string) => {
     setToastMessage(msg);
@@ -201,6 +248,69 @@ export function useAdminData() {
     void loadFinalists();
     return () => { cancelled = true; };
   }, [notify]);
+
+
+  // Load the shared operational workspace from Supabase after admin authentication.
+  useEffect(() => {
+    const token = window.localStorage.getItem(ADMIN_TOKEN_KEY);
+    if (!token || !SUPABASE_URL || !SUPABASE_KEY) {
+      setRecordsLoaded(Boolean(token));
+      return;
+    }
+    let cancelled = false;
+    const loadRecords = async () => {
+      try {
+        const response = await fetch(`${SUPABASE_URL}/rest/v1/admin_records?select=module,record_key,payload&module=neq.auditLogs`, {
+          headers: adminHeaders(token),
+        });
+        if (!response.ok) throw new Error(`Admin records could not be loaded (${response.status}).`);
+        const rows: Array<{ module: string; record_key: string; payload: any }> = await response.json();
+        const grouped = new Map<string, any[]>();
+        rows.forEach((row) => {
+          const list = grouped.get(row.module) ?? [];
+          list.push(row.payload);
+          grouped.set(row.module, list);
+        });
+        if (cancelled) return;
+        setState((prev) => ({
+          ...prev,
+          teams: grouped.get('teams')?.length ? grouped.get('teams') as TeamDoc[] : prev.teams,
+          timeline: grouped.get('timeline')?.length ? grouped.get('timeline') as TimelineDoc[] : prev.timeline,
+          pitchingSlots: grouped.get('pitchingSlots')?.length ? grouped.get('pitchingSlots') as PitchingSlotDoc[] : prev.pitchingSlots,
+          foodCoupons: grouped.get('foodCoupons')?.length ? grouped.get('foodCoupons') as FoodCouponDoc[] : prev.foodCoupons,
+          announcements: grouped.get('announcements')?.length ? grouped.get('announcements') as AnnouncementDoc[] : prev.announcements,
+          people: grouped.get('people')?.length ? grouped.get('people') as DirectoryPersonDoc[] : prev.people,
+          helpDesk: grouped.get('helpDesk')?.length ? grouped.get('helpDesk') as HelpDeskDoc[] : prev.helpDesk,
+          eventConfig: grouped.get('eventConfig')?.[0] ? { ...DEFAULT_EVENT_CONFIG, ...grouped.get('eventConfig')?.[0] } : prev.eventConfig,
+        }));
+      } catch (error) {
+        if (!cancelled) notify(error instanceof Error ? error.message : 'Could not load shared admin records.');
+      } finally {
+        if (!cancelled) setRecordsLoaded(true);
+      }
+    };
+    void loadRecords();
+    return () => { cancelled = true; };
+  }, [notify]);
+
+  // Persist all admin-managed modules to the shared database (not just this browser).
+  useEffect(() => {
+    const token = window.localStorage.getItem(ADMIN_TOKEN_KEY);
+    if (!token || !recordsLoaded) return;
+    let cancelled = false;
+    const persist = async () => {
+      setSyncing(true);
+      try {
+        await syncAdminRecords(state, token);
+      } catch (error) {
+        if (!cancelled) notify(error instanceof Error ? error.message : 'Database save failed.');
+      } finally {
+        if (!cancelled) setSyncing(false);
+      }
+    };
+    void persist();
+    return () => { cancelled = true; };
+  }, [state, recordsLoaded, notify]);
 
   // Persist to localStorage whenever state updates
   useEffect(() => {
