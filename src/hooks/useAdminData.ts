@@ -20,6 +20,7 @@ import {
   type HelpDeskDoc,
   type PitchingSlotDoc,
   type TeamDoc,
+  type TeamMemberDetail,
   type TimelineDoc,
 } from '../types/admin';
 
@@ -334,6 +335,23 @@ export function useAdminData() {
             .filter((member: any) => member.team_id === row.id)
             .sort((a: any, b: any) => (a.display_order ?? 0) - (b.display_order ?? 0));
           const leader = members.find((member: any) => /lead/i.test(member.member_role || '')) || members[0];
+          const memberDetails: TeamMemberDetail[] = members.map((member: any, idx: number) => {
+            const isLeader =
+              /lead/i.test(member.member_role || '') ||
+              (leader && member.member_name === leader.member_name) ||
+              idx === 0;
+            return {
+              name: member.member_name || '',
+              role: member.member_role || (isLeader ? 'Team Leader' : 'Member'),
+              usn: member.usn || member.college_id || member.roll_number || '',
+              email: member.email || member.member_email || (isLeader ? row.leader_email || '' : ''),
+              phone: member.phone || member.member_phone || (isLeader ? row.leader_phone || '' : ''),
+              department: member.department || row.department || '',
+              college: member.college || member.college_name || row.college_name || '',
+              idVerified: Boolean(member.id_verified || row.checked_in),
+              checkedIn: Boolean(member.checked_in || row.checked_in),
+            };
+          });
           return {
             id: row.id,
             teamId: row.registration_id || row.team_slug || `TEAM-${row.display_order}`,
@@ -344,6 +362,11 @@ export function useAdminData() {
             track: row.track || '',
             registrationStatus: row.registration_status || 'Confirmed Finalist',
             checkedIn: Boolean(row.checked_in),
+            checkedInAt: row.checked_in_at || '',
+            idCardsVerified: Boolean(row.id_cards_verified || row.checked_in),
+            kitIssued: Boolean(row.kit_issued),
+            couponsIssued: Boolean(row.coupons_issued),
+            registrationNotes: row.registration_notes || '',
             projectTitle: row.project_title || '',
             projectAbstract: row.project_summary || '',
             memberCount: members.length,
@@ -351,6 +374,7 @@ export function useAdminData() {
             leaderEmail: row.leader_email || '',
             leaderPhone: row.leader_phone || '',
             memberNames: members.map((member: any) => member.member_name).filter(Boolean),
+            memberDetails,
             assignedPitchSlotId: row.assigned_pitch_slot_id || '',
             assignedVolunteerId: row.assigned_volunteer_id || '',
           };
@@ -493,6 +517,28 @@ export function useAdminData() {
   const saveTeam = useCallback(
     async (team: Omit<TeamDoc, 'id'>, existingId?: string) => {
       const id = existingId || sanitizeDocId(`team-${team.teamId || Date.now()}`);
+      const sanitizedDetails: TeamMemberDetail[] | undefined = Array.isArray(team.memberDetails)
+        ? team.memberDetails
+            .slice(0, 8)
+            .filter((m) => m.name.trim().length > 0)
+            .map((m) => ({
+              name: truncateStr(m.name, 100),
+              role: truncateStr(m.role || 'Member', 48),
+              usn: truncateStr(m.usn || '', 40),
+              email: truncateStr(m.email || '', 160),
+              phone: truncateStr(m.phone || '', 32),
+              department: truncateStr(m.department || '', 120),
+              college: truncateStr(m.college || '', 160),
+              idVerified: Boolean(m.idVerified),
+              checkedIn: Boolean(m.checkedIn),
+            }))
+        : undefined;
+
+      const memberNames =
+        sanitizedDetails && sanitizedDetails.length > 0
+          ? sanitizedDetails.map((m) => m.name)
+          : team.memberNames.slice(0, 8).map((n) => truncateStr(n, 100)).filter(Boolean);
+
       const sanitized: TeamDoc = {
         id,
         teamId: truncateStr(team.teamId, 32),
@@ -503,13 +549,22 @@ export function useAdminData() {
         track: truncateStr(team.track, 100),
         registrationStatus: team.registrationStatus,
         checkedIn: Boolean(team.checkedIn),
+        checkedInAt: truncateStr(team.checkedInAt || '', 64),
+        idCardsVerified: Boolean(team.idCardsVerified),
+        kitIssued: Boolean(team.kitIssued),
+        couponsIssued: Boolean(team.couponsIssued),
+        registrationNotes: truncateStr(team.registrationNotes || '', 600),
         projectTitle: truncateStr(team.projectTitle, 180),
         projectAbstract: truncateStr(team.projectAbstract, 1200),
-        memberCount: Math.max(1, Math.min(10, Number(team.memberCount) || 4)),
+        memberCount:
+          memberNames.length > 0
+            ? memberNames.length
+            : Math.max(1, Math.min(10, Number(team.memberCount) || 4)),
         leaderName: truncateStr(team.leaderName, 100),
         leaderEmail: truncateStr(team.leaderEmail, 160),
         leaderPhone: truncateStr(team.leaderPhone, 32),
-        memberNames: team.memberNames.slice(0, 8).map((n) => truncateStr(n, 100)).filter(Boolean),
+        memberNames,
+        ...(sanitizedDetails ? { memberDetails: sanitizedDetails } : {}),
         assignedPitchSlotId: truncateStr(team.assignedPitchSlotId, 32),
         assignedVolunteerId: truncateStr(team.assignedVolunteerId, 32),
       };
@@ -529,14 +584,16 @@ export function useAdminData() {
           teams,
           auditLogs: appendAudit(
             prev.auditLogs,
-            'Teams',
-            exists ? 'Update' : 'Create',
+            'Registration',
+            exists ? 'Update' : 'Register',
             sanitized.teamName,
-            `${exists ? 'Updated' : 'Added'} team ${sanitized.teamId}.`,
+            `${exists ? 'Updated' : 'Registered'} team ${sanitized.teamId}${sanitized.checkedIn ? ' (Checked In)' : ''}.`,
           ),
         };
       });
-      notify(`${existingId ? 'Saved' : 'Added'} ${sanitized.teamName}.`);
+      notify(
+        `${sanitized.teamName}: ${sanitized.checkedIn ? 'Saved & Check-In Confirmed.' : existingId ? 'Details saved.' : 'Team registered.'}`,
+      );
     },
     [notify],
   );
@@ -595,24 +652,25 @@ export function useAdminData() {
       const nextStatus: TeamDoc['registrationStatus'] = nextCheckedIn
         ? 'Confirmed Finalist'
         : 'Check-In Required';
+      const checkedInAt = nextCheckedIn ? nowLabel() : '';
 
       await updateFinalistTeamCheckIn(team, nextCheckedIn, nextStatus);
       setState((prev) => ({
         ...prev,
         teams: prev.teams.map((t) =>
           t.id === team.id
-            ? { ...t, checkedIn: nextCheckedIn, registrationStatus: nextStatus }
+            ? { ...t, checkedIn: nextCheckedIn, checkedInAt, registrationStatus: nextStatus }
             : t,
         ),
         auditLogs: appendAudit(
           prev.auditLogs,
-          'Teams',
-          nextCheckedIn ? 'Check-In' : 'Revert Check-In',
+          'Registration',
+          nextCheckedIn ? 'Confirm Check-In' : 'Revert Check-In',
           team.teamName,
-          `${nextCheckedIn ? 'Checked in' : 'Reverted check-in for'} ${team.teamId}.`,
+          `${nextCheckedIn ? 'Confirmed check-in for' : 'Reverted check-in for'} ${team.teamId}.`,
         ),
       }));
-      notify(`${team.teamName}: ${nextCheckedIn ? 'Checked in' : 'Check-in reverted'}.`);
+      notify(`${team.teamName}: ${nextCheckedIn ? 'Check-in confirmed' : 'Check-in reverted'}.`);
     },
     [notify],
   );
@@ -967,6 +1025,9 @@ export function useAdminData() {
         assignedTeamId: truncateStr(person.assignedTeamId, 32),
         assignedTeamName: truncateStr(person.assignedTeamName, 100),
         priority: Boolean(person.priority),
+        usnOrId: truncateStr(person.usnOrId || '', 40),
+        shiftWindow: truncateStr(person.shiftWindow || '', 64),
+        notes: truncateStr(person.notes || '', 600),
       };
 
       setState((prev) => {

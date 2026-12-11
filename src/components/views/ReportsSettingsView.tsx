@@ -2,16 +2,18 @@ import React, { useEffect, useState } from 'react';
 import { Download, ExternalLink, FileJson, Printer, Save } from 'lucide-react';
 import { INPUT_CLASS, LABEL_CLASS } from '../ui/ModalShell';
 import { downloadCsv, downloadJson } from '../../utils/exportUtils';
-import type {
-  AnnouncementDoc,
-  AuditLogDoc,
-  DirectoryPersonDoc,
-  EventConfigDoc,
-  FoodCouponDoc,
-  HelpDeskDoc,
-  PitchingSlotDoc,
-  TeamDoc,
-  TimelineDoc,
+import { buildMemberExportRows, MEMBER_EXPORT_HEADERS } from './TeamDetailsView';
+import {
+  getTeamMemberDetails,
+  type AnnouncementDoc,
+  type AuditLogDoc,
+  type DirectoryPersonDoc,
+  type EventConfigDoc,
+  type FoodCouponDoc,
+  type HelpDeskDoc,
+  type PitchingSlotDoc,
+  type TeamDoc,
+  type TimelineDoc,
 } from '../../types/admin';
 
 interface ReportsSettingsViewProps {
@@ -60,6 +62,22 @@ export function ReportsSettingsView({
 
   const reportPacks = [
     {
+      title: 'Registration Area — All Team Members',
+      count: `${teams.reduce((s, t) => s + (getTeamMemberDetails(t).length || t.memberCount), 0)} participants`,
+      description: 'Every individual team member with USN, phone, email, department, college, ID verification, kit status, and check-in confirmation.',
+      onCsv: () =>
+        downloadCsv(
+          'ignite2-registration-all-team-members.csv',
+          [...MEMBER_EXPORT_HEADERS],
+          buildMemberExportRows(teams),
+        ),
+      onJson: () =>
+        downloadJson(
+          'ignite2-registration-all-team-members.json',
+          teams.map((t) => ({ ...t, memberDetails: getTeamMemberDetails(t) })),
+        ),
+    },
+    {
       title: 'Finalist Teams & Check-In Roster',
       count: `${teams.length} teams`,
       description: 'Complete team IDs, institutions, tracks, project titles, leaders, and check-in statuses.',
@@ -74,13 +92,14 @@ export function ReportsSettingsView({
             { key: 'track', label: 'Track' },
             { key: 'registrationStatus', label: 'Registration Status' },
             { key: 'checkedIn', label: 'Checked In' },
+            { key: 'checkedInAt', label: 'Checked In At' },
             { key: 'memberCount', label: 'Members' },
             { key: 'leaderName', label: 'Leader' },
             { key: 'leaderEmail', label: 'Email' },
             { key: 'leaderPhone', label: 'Phone' },
             { key: 'assignedPitchSlotId', label: 'Pitch Slot' },
           ],
-          teams.map((t) => ({ ...t })),
+          teams.map((t) => ({ ...t, checkedInAt: t.checkedInAt || '' })),
         ),
       onJson: () => downloadJson('ignite2-teams-report.json', teams),
     },

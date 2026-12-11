@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import {
   CalendarClock,
-  ClipboardList,
+  ClipboardCheck,
   ExternalLink,
   FileBarChart,
   HelpCircle,
@@ -12,6 +12,7 @@ import {
   QrCode,
   Sun,
   UserCheck,
+  UserCog,
   Users,
   UtensilsCrossed,
   X,
@@ -21,6 +22,7 @@ import { useAdminData } from './hooks/useAdminData';
 import { TimelineView } from './components/views/TimelineView';
 import { TeamsView } from './components/views/TeamsView';
 import { TeamDetailsView } from './components/views/TeamDetailsView';
+import { AssignedVolunteerView } from './components/views/AssignedVolunteerView';
 import { PitchingView } from './components/views/PitchingView';
 import { CouponsView } from './components/views/CouponsView';
 import { AnnouncementsView } from './components/views/AnnouncementsView';
@@ -43,8 +45,9 @@ const NAV_GROUPS: NavGroup[] = [
     label: 'Operations',
     items: [
       { id: 'timeline', label: 'Event Timeline', icon: CalendarClock },
+      { id: 'registration', label: 'Registration Area', icon: ClipboardCheck },
       { id: 'teams', label: 'Finalist Teams', icon: Users },
-      { id: 'team-details', label: 'Team Details', icon: ClipboardList },
+      { id: 'assigned-volunteers', label: 'Assigned Volunteers', icon: UserCog },
       { id: 'pitching', label: 'Pitching Slots', icon: Mic2 },
       { id: 'coupons', label: 'Food Coupons', icon: UtensilsCrossed },
     ],
@@ -65,8 +68,9 @@ const NAV_GROUPS: NavGroup[] = [
 
 const SECTION_LABELS: Record<NavSection, string> = {
   timeline: 'Event Timeline',
+  registration: 'Registration Area',
   teams: 'Finalist Teams',
-  'team-details': 'Team Details',
+  'assigned-volunteers': 'Assigned Volunteers',
   pitching: 'Pitching Slots',
   coupons: 'Food Coupons',
   announcements: 'Announcements',
@@ -76,7 +80,8 @@ const SECTION_LABELS: Record<NavSection, string> = {
 };
 
 const MORE_SECTIONS = new Set<NavSection>([
-  'team-details',
+  'assigned-volunteers',
+  'pitching',
   'announcements',
   'people',
   'helpdesk',
@@ -133,7 +138,7 @@ export default function App() {
 
   const openTeamDetails = (teamId: string) => {
     setSelectedTeamId(teamId);
-    navigate('team-details');
+    navigate('registration');
   };
 
 
@@ -319,7 +324,7 @@ export default function App() {
             />
           )}
 
-          {activeSection === 'team-details' && (
+          {activeSection === 'registration' && (
             <TeamDetailsView
               teams={data.teams}
               pitchingSlots={data.pitchingSlots}
@@ -330,6 +335,15 @@ export default function App() {
               onSaveTeam={data.saveTeam}
               onToggleCheckIn={data.toggleTeamCheckIn}
               onDeleteTeam={data.deleteTeam}
+            />
+          )}
+
+          {activeSection === 'assigned-volunteers' && (
+            <AssignedVolunteerView
+              people={data.people}
+              teams={data.teams}
+              onSavePerson={data.savePerson}
+              onDeletePerson={data.deletePerson}
             />
           )}
 
@@ -401,9 +415,9 @@ export default function App() {
           {(
             [
               { id: 'timeline' as const, label: 'Agenda', icon: CalendarClock },
-              { id: 'teams' as const, label: 'Teams', icon: Users },
+              { id: 'registration' as const, label: 'Register', icon: ClipboardCheck },
               { id: 'coupons' as const, label: 'Scan QR', icon: QrCode },
-              { id: 'pitching' as const, label: 'Pitching', icon: Mic2 },
+              { id: 'teams' as const, label: 'Teams', icon: Users },
             ] as const
           ).map((item) => {
             const Icon = item.icon;

@@ -329,7 +329,7 @@ export function TeamsView({
                 onClick={() => onOpenDetails(team.id)}
                 className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[rgba(26,23,21,0.12)] px-3 text-xs font-medium text-[#7C5A43] dark:border-[rgba(245,241,235,0.12)] dark:text-[#C49A7B]"
               >
-                Details
+                Register
               </button>
               <button
                 type="button"
@@ -422,7 +422,7 @@ export function TeamsView({
                         onClick={() => onOpenDetails(team.id)}
                         className="inline-flex h-8 items-center rounded-lg border border-[rgba(26,23,21,0.14)] px-2.5 text-xs font-medium text-[#7C5A43] transition-colors hover:bg-[#F3EFEA] whitespace-nowrap dark:border-[rgba(245,241,235,0.14)] dark:text-[#C49A7B] dark:hover:bg-[#191614]"
                       >
-                        Details
+                        Register
                       </button>
                       <button
                         type="button"
