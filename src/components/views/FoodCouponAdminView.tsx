@@ -28,7 +28,7 @@ const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string;
 const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
 const FUNCTION_URL = `${SUPABASE_URL}/functions/v1/ignite-food-coupons`;
 
-export const FoodCouponAdminView: React.FC = () => {
+export const FoodCouponAdminView: React.FC<{ openScannerToken?: number }> = ({ openScannerToken = 0 }) => {
   const [coupons, setCoupons] = useState<CouponRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -110,6 +110,8 @@ export const FoodCouponAdminView: React.FC = () => {
   };
 
   useEffect(() => { void loadCoupons(); void loadHistory(); }, [loadCoupons, loadHistory]);
+
+  useEffect(() => { if (openScannerToken > 0) setScannerOpen(true); }, [openScannerToken]);
 
   useEffect(() => {
     if (!scannerOpen) return;
