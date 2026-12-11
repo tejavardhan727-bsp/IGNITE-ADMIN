@@ -15,7 +15,7 @@ interface CouponRow {
 }
 
 interface ScanResult {
-  status: 'redeemed' | 'already_redeemed' | 'cancelled' | 'invalid';
+  status: 'redeemed' | 'already_redeemed' | 'cancelled' | 'invalid' | 'corrected';
   message: string;
   participant_name?: string;
   team_name?: string;
@@ -85,7 +85,7 @@ export const FoodCouponAdminView: React.FC = () => {
       if (result.status !== 'corrected') throw new Error(result.message || 'Coupon correction was not applied.');
       setCorrectionId(null); setCorrectionReason('');
       await Promise.all([loadCoupons(), loadHistory()]);
-      setScanResult({ status: 'invalid', message: `Coupon correction saved: ${result.action}.` });
+      setScanResult({ status: 'corrected', message: `Coupon correction saved: ${result.action}.` });
     } catch (error) { setLoadError(error instanceof Error ? error.message : 'Could not correct coupon.'); }
     finally { setCorrectionBusy(false); }
   };
@@ -175,10 +175,10 @@ export const FoodCouponAdminView: React.FC = () => {
           <div id="ignite-food-coupon-reader" className="mx-auto max-w-xl overflow-hidden rounded-xl" />
           {scanBusy && <div className="mt-3 flex items-center gap-2 text-sm"><LoaderCircle className="h-4 w-4 animate-spin" /> Checking coupon with Supabase…</div>}
           {scanResult && (
-            <div className={`mt-4 flex items-start gap-3 rounded-xl border p-4 ${scanResult.status === 'redeemed' ? 'border-emerald-500/30 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200' : 'border-red-500/30 bg-red-50 text-red-900 dark:bg-red-950/30 dark:text-red-200'}`}>
-              {scanResult.status === 'redeemed' ? <CheckCircle2 className="mt-0.5 h-7 w-7 shrink-0" /> : <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />}
+            <div className={`mt-4 flex items-start gap-3 rounded-xl border p-4 ${['redeemed', 'corrected'].includes(scanResult.status) ? 'border-emerald-500/30 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200' : 'border-red-500/30 bg-red-50 text-red-900 dark:bg-red-950/30 dark:text-red-200'}`}>
+              {['redeemed', 'corrected'].includes(scanResult.status) ? <CheckCircle2 className="mt-0.5 h-7 w-7 shrink-0" /> : <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />}
               <div>
-                <div className={`font-bold ${scanResult.status === 'redeemed' ? 'text-2xl tracking-wide' : ''}`}>{scanResult.status === 'redeemed' ? 'DONE!' : scanResult.message}</div>
+                <div className={`font-bold ${['redeemed', 'corrected'].includes(scanResult.status) ? 'text-2xl tracking-wide' : ''}`}>{scanResult.status === 'redeemed' ? 'DONE!' : scanResult.status === 'corrected' ? 'CORRECTION SAVED' : scanResult.message}</div>
                 {scanResult.status === 'redeemed' && <div className="mt-1 text-sm font-semibold">Lunch coupon redeemed successfully.</div>}
                 {scanResult.participant_name && <div className="mt-1 text-sm">Participant: {scanResult.participant_name}</div>}
                 {scanResult.team_name && <div className="text-sm">Team: {scanResult.team_name}</div>}
