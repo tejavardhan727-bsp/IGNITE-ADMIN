@@ -12,8 +12,7 @@ interface CouponRow {
   issued_at: string;
   redeemed_at: string | null;
   redeemed_by_email: string | null;
-  dietary_preference: string;
-  admin_note: string;
+  food_type: 'Veg' | 'Non-Veg' | 'Not specified';
 }
 
 interface ScanResult {
@@ -40,8 +39,7 @@ export const FoodCouponAdminView: React.FC<{ openScannerToken?: number }> = ({ o
   const [correctionReason, setCorrectionReason] = useState('');
   const [correctionBusy, setCorrectionBusy] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [editDietary, setEditDietary] = useState('Not specified');
-  const [editNote, setEditNote] = useState('');
+  const [editFoodType, setEditFoodType] = useState<'Veg' | 'Non-Veg' | 'Not specified'>('Not specified');
   const [detailsBusy, setDetailsBusy] = useState(false);
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'redeemed' | 'cancelled'>('all');
   const [history, setHistory] = useState<Array<{id:string; coupon_id:string; redeemed_by_email:string; redeemed_at:string; action:string; correction_reason:string|null}>>([]);
@@ -112,7 +110,7 @@ export const FoodCouponAdminView: React.FC<{ openScannerToken?: number }> = ({ o
   const saveCouponDetails = async (coupon: CouponRow) => {
     setDetailsBusy(true); setLoadError('');
     try {
-      const result = await callFunction({ action: 'admin-update-details', couponId: coupon.id, dietaryPreference: editDietary, adminNote: editNote });
+      const result = await callFunction({ action: 'admin-update-details', couponId: coupon.id, foodType: editFoodType });
       if (result.status !== 'updated') throw new Error('Coupon details were not saved.');
       setEditingId(null);
       await Promise.all([loadCoupons(), loadHistory()]);
@@ -147,7 +145,7 @@ export const FoodCouponAdminView: React.FC<{ openScannerToken?: number }> = ({ o
     );
     scannerRef.current = scanner;
     scanner.render(async (decodedText) => {
-      if (scanBusyRef.current || lastScannedRef.current === decodedText) return;
+      if (scanBusyRef.current || lastScannedRef.current === decodedText || scanResult) return;
       scanBusyRef.current = true;
       setScanBusy(true);
       setScanResult(null);
@@ -162,7 +160,6 @@ export const FoodCouponAdminView: React.FC<{ openScannerToken?: number }> = ({ o
           message: error instanceof Error ? error.message : 'Could not validate this QR code.',
         });
       } finally {
-        scanBusyRef.current = false;
         setScanBusy(false);
       }
     }, () => {});
@@ -172,7 +169,7 @@ export const FoodCouponAdminView: React.FC<{ openScannerToken?: number }> = ({ o
       scanBusyRef.current = false;
       lastScannedRef.current = '';
     };
-  }, [scannerOpen, callFunction, loadCoupons]);
+  }, [scannerOpen, callFunction, loadCoupons, scanResult]);
 
   const total = coupons.length;
   const redeemed = coupons.filter((coupon) => coupon.status === 'redeemed').length;
@@ -182,6 +179,30 @@ export const FoodCouponAdminView: React.FC<{ openScannerToken?: number }> = ({ o
     (statusFilter === 'all' || coupon.status === statusFilter) &&
     (!query || coupon.participant_name.toLowerCase().includes(query) || coupon.team_name.toLowerCase().includes(query) || `IGN2-LNC-${coupon.id.slice(0, 8)}`.toLowerCase().includes(query) || coupon.id.toLowerCase().includes(query))
   );
+
+  if (scannerOpen) {
+    return (
+      <div className="fixed inset-0 z-[100] flex min-h-screen flex-col overflow-y-auto bg-[#100E0D] text-white">
+        <header className="flex items-center justify-between border-b border-white/10 px-4 py-4 sm:px-8">
+          <div><p className="text-xs font-semibold uppercase tracking-[0.2em] text-red-300">IGNITE 2.0 · Food counter</p><h1 className="mt-1 text-xl font-bold sm:text-2xl">Lunch QR Scanner</h1></div>
+          <button type="button" onClick={() => { setScannerOpen(false); setScanResult(null); scanBusyRef.current = false; lastScannedRef.current = ""; }} className="rounded-lg border border-white/20 px-4 py-3 text-sm font-semibold">Exit scanner</button>
+        </header>
+        <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center gap-5 px-4 py-5 sm:px-8">
+          <div className="rounded-2xl border border-white/10 bg-white p-3 text-black shadow-2xl"><div id="ignite-food-coupon-reader" className="mx-auto w-full max-w-2xl overflow-hidden rounded-xl" /></div>
+          {scanBusy && <div className="flex items-center justify-center gap-3 rounded-xl bg-white/10 p-4 text-base"><LoaderCircle className="h-5 w-5 animate-spin" /> Validating coupon…</div>}
+          {scanResult && (
+            <section aria-live="assertive" className={`rounded-2xl border p-5 sm:p-7 ${["redeemed","corrected"].includes(scanResult.status) ? "border-emerald-400 bg-emerald-950/70" : "border-red-400 bg-red-950/70"}`}>
+              <div className="flex items-center gap-3">{["redeemed","corrected"].includes(scanResult.status) ? <CheckCircle2 className="h-10 w-10 text-emerald-300" /> : <AlertCircle className="h-9 w-9 text-red-300" />}<div><p className="text-2xl font-black tracking-wide">{scanResult.status === "redeemed" ? "DONE! COUPON ACCEPTED" : scanResult.status === "already_redeemed" ? "ALREADY USED" : scanResult.status === "cancelled" ? "COUPON CANCELLED" : scanResult.status === "corrected" ? "RESTORED" : "INVALID COUPON"}</p><p className="mt-1 text-sm text-white/80">{scanResult.message}</p></div></div>
+              {scanResult.participant_name && <div className="mt-4 space-y-1 rounded-xl bg-black/20 p-4 text-base"><p><span className="text-white/60">Participant:</span> {scanResult.participant_name}</p>{scanResult.team_name && <p><span className="text-white/60">Team:</span> {scanResult.team_name}</p>}{scanResult.redeemed_at && <p className="text-sm text-white/70">Redeemed: {new Date(scanResult.redeemed_at).toLocaleString()}</p>}</div>}
+              <button type="button" onClick={() => { setScanResult(null); setScanBusy(false); scanBusyRef.current = false; lastScannedRef.current = ""; }} className="mt-5 min-h-16 w-full rounded-xl bg-white px-6 py-4 text-xl font-black text-black shadow-lg active:scale-[0.99]">NEXT PARTICIPANT →</button>
+            </section>
+          )}
+          {!scanResult && !scanBusy && <p className="text-center text-sm text-white/70">Hold the participant’s lunch QR inside the camera frame. The result will appear here.</p>}
+          <p className="text-center text-xs text-white/50">One successful redemption per coupon. Tap Next Participant to continue the queue.</p>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -216,26 +237,6 @@ export const FoodCouponAdminView: React.FC<{ openScannerToken?: number }> = ({ o
         </div>
       </div>
 
-      {scannerOpen && (
-        <section className="rounded-2xl border border-[#A62626]/25 bg-white p-4 dark:bg-[#1E1A17]">
-          <div className="mb-3 flex items-center gap-2 text-sm font-semibold"><QrCode className="h-4 w-4 text-[#A62626]" /> Scan participant lunch coupon</div>
-          <div id="ignite-food-coupon-reader" className="mx-auto max-w-xl overflow-hidden rounded-xl" />
-          {scanBusy && <div className="mt-3 flex items-center gap-2 text-sm"><LoaderCircle className="h-4 w-4 animate-spin" /> Checking coupon with Supabase…</div>}
-          {scanResult && (
-            <div className={`mt-4 flex items-start gap-3 rounded-xl border p-4 ${['redeemed', 'corrected'].includes(scanResult.status) ? 'border-emerald-500/30 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200' : 'border-red-500/30 bg-red-50 text-red-900 dark:bg-red-950/30 dark:text-red-200'}`}>
-              {['redeemed', 'corrected'].includes(scanResult.status) ? <CheckCircle2 className="mt-0.5 h-7 w-7 shrink-0" /> : <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />}
-              <div>
-                <div className={`font-bold ${['redeemed', 'corrected'].includes(scanResult.status) ? 'text-2xl tracking-wide' : ''}`}>{scanResult.status === 'redeemed' ? 'DONE!' : scanResult.status === 'corrected' ? 'CORRECTION SAVED' : scanResult.message}</div>
-                {scanResult.status === 'redeemed' && <div className="mt-1 text-sm font-semibold">Lunch coupon redeemed successfully.</div>}
-                {scanResult.participant_name && <div className="mt-1 text-sm">Participant: {scanResult.participant_name}</div>}
-                {scanResult.team_name && <div className="text-sm">Team: {scanResult.team_name}</div>}
-                {scanResult.redeemed_at && <div className="mt-1 text-xs">Redeemed: {new Date(scanResult.redeemed_at).toLocaleString()}</div>}
-              </div>
-            </div>
-          )}
-          <p className="mt-3 text-xs text-[#6B5E53] dark:text-[#A89B8E]">Manual redemption is disabled. Only a valid, unused IGNITE lunch QR code can be redeemed.</p>
-        </section>
-      )}
 
       {loadError && <div role="alert" className="rounded-xl border border-red-500/30 bg-red-50 p-4 text-sm text-red-800 dark:bg-red-950/30 dark:text-red-200">{loadError}</div>}
 
@@ -243,7 +244,7 @@ export const FoodCouponAdminView: React.FC<{ openScannerToken?: number }> = ({ o
         <div className="flex flex-col gap-3 border-b border-black/10 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-white/10">
           <div>
             <div className="flex items-center gap-2 text-sm font-semibold"><Utensils className="h-4 w-4" /> Food coupon details & operations table</div>
-            <p className="mt-1 text-xs text-[#6B5E53] dark:text-[#A89B8E]">Edit dietary preferences and service notes; restore or cancel coupon status with audit history.</p>
+            <p className="mt-1 text-xs text-[#6B5E53] dark:text-[#A89B8E]">Set Veg / Non-Veg; restore used coupons instantly or cancel active coupons.</p>
           </div>
           <div className="flex w-full flex-col gap-2 sm:max-w-md sm:flex-row">
             <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search name, team or coupon code…" className="h-10 w-full rounded-lg border border-black/15 bg-transparent px-3 text-sm outline-none dark:border-white/15" />
@@ -258,7 +259,7 @@ export const FoodCouponAdminView: React.FC<{ openScannerToken?: number }> = ({ o
           <div className="overflow-x-auto">
             <table className="w-full min-w-[1180px] text-left text-sm">
               <thead className="bg-[#F5F1EB] text-xs text-[#6B5E53] dark:bg-[#27211D] dark:text-[#C4B8AA]">
-                <tr><th className="px-4 py-3 font-semibold">Coupon code / type</th><th className="px-4 py-3 font-semibold">Participant</th><th className="px-4 py-3 font-semibold">Team</th><th className="px-4 py-3 font-semibold">Meal</th><th className="px-4 py-3 font-semibold">Dietary preference</th><th className="px-4 py-3 font-semibold">Food service note</th><th className="px-4 py-3 font-semibold">Status</th><th className="px-4 py-3 font-semibold">Issued</th><th className="px-4 py-3 font-semibold">Redeemed at / by</th><th className="px-4 py-3 font-semibold">Actions</th></tr>
+                <tr><th className="px-4 py-3 font-semibold">Coupon code / type</th><th className="px-4 py-3 font-semibold">Participant</th><th className="px-4 py-3 font-semibold">Team</th><th className="px-4 py-3 font-semibold">Meal</th><th className="px-4 py-3 font-semibold">Food type</th><th className="px-4 py-3 font-semibold">Status</th><th className="px-4 py-3 font-semibold">Issued</th><th className="px-4 py-3 font-semibold">Redeemed at / by</th><th className="px-4 py-3 font-semibold">Actions</th></tr>
               </thead>
               <tbody>
                 {filtered.map((coupon) => (
@@ -267,24 +268,21 @@ export const FoodCouponAdminView: React.FC<{ openScannerToken?: number }> = ({ o
                     <td className="px-4 py-3 font-medium">{coupon.participant_name}<div className="mt-1 max-w-36 truncate text-[10px] text-[#8A7D70]">{coupon.participant_id}</div></td>
                     <td className="px-4 py-3 text-[#6B5E53] dark:text-[#A89B8E]">{coupon.team_name}</td>
                     <td className="px-4 py-3 capitalize">{coupon.meal_type}</td>
-                    <td className="px-4 py-3 text-xs">{coupon.dietary_preference || 'Not specified'}</td>
-                    <td className="max-w-52 px-4 py-3 text-xs text-[#6B5E53] dark:text-[#A89B8E]">{coupon.admin_note || '—'}</td>
+                    <td className="px-4 py-3 text-xs font-semibold">{coupon.food_type || 'Not specified'}</td>
                     <td className="px-4 py-3"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${coupon.status === 'redeemed' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' : coupon.status === 'active' ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300' : 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300'}`}>{coupon.status}</span></td>
                     <td className="px-4 py-3 text-xs text-[#6B5E53] dark:text-[#A89B8E]">{coupon.issued_at ? new Date(coupon.issued_at).toLocaleString() : '—'}</td>
                     <td className="px-4 py-3 text-xs text-[#6B5E53] dark:text-[#A89B8E]">{coupon.redeemed_at ? new Date(coupon.redeemed_at).toLocaleString() : '—'}<div className="mt-1">{coupon.redeemed_by_email || 'Not redeemed'}</div></td>
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap gap-1.5">
-                        <button type="button" onClick={() => { setEditingId(editingId === coupon.id ? null : coupon.id); setEditDietary(coupon.dietary_preference || 'Not specified'); setEditNote(coupon.admin_note || ''); }} className="rounded-lg border border-black/15 px-3 py-1.5 text-xs font-semibold dark:border-white/15">Edit details</button>
-                        <button type="button" onClick={() => { setCorrectionId(correctionId === coupon.id ? null : coupon.id); setCorrectionReason(''); }} className="rounded-lg border border-black/15 px-3 py-1.5 text-xs font-semibold dark:border-white/15">{coupon.status === 'redeemed' ? 'Restore' : coupon.status === 'active' ? 'Cancel' : 'Restore'}</button>
+                        <button type="button" onClick={() => { setEditingId(editingId === coupon.id ? null : coupon.id); setEditFoodType(coupon.food_type || 'Not specified'); }} className="rounded-lg border border-black/15 px-3 py-1.5 text-xs font-semibold dark:border-white/15">Edit details</button>
+                        <button type="button" onClick={() => { if (coupon.status === 'redeemed') { void correctCoupon(coupon, 'active'); } else { setCorrectionId(correctionId === coupon.id ? null : coupon.id); setCorrectionReason(''); } }} disabled={correctionBusy} className="rounded-lg border border-black/15 px-3 py-1.5 text-xs font-semibold dark:border-white/15">{coupon.status === 'redeemed' ? 'Restore used' : coupon.status === 'active' ? 'Cancel' : 'Restore'}</button>
                       </div>
                       {editingId === coupon.id && <div className="mt-2 min-w-60 space-y-2 rounded-lg border border-sky-500/30 bg-sky-50 p-3 dark:bg-sky-950/20">
-                        <p className="text-xs font-semibold">Edit food-service details</p>
-                        <label className="block text-[11px] font-medium">Dietary preference</label>
-                        <select value={editDietary} onChange={e => setEditDietary(e.target.value)} className="w-full rounded-md border border-black/15 bg-white p-2 text-xs dark:border-white/15 dark:bg-[#1A1715]">
-                          <option>Not specified</option><option>Vegetarian</option><option>Non-vegetarian</option><option>Vegan</option><option>Other</option>
+                        <p className="text-xs font-semibold">Edit food type</p>
+                        <label className="block text-[11px] font-medium">Food type</label>
+                        <select value={editFoodType} onChange={e => setEditFoodType(e.target.value as 'Veg' | 'Non-Veg' | 'Not specified')} className="w-full rounded-md border border-black/15 bg-white p-2 text-xs dark:border-white/15 dark:bg-[#1A1715]">
+                          <option>Not specified</option><option>Veg</option><option>Non-Veg</option>
                         </select>
-                        <label className="block text-[11px] font-medium">Admin service note</label>
-                        <textarea value={editNote} onChange={e => setEditNote(e.target.value)} placeholder="Special meal/service note…" rows={2} maxLength={500} className="w-full rounded-md border border-black/15 bg-white p-2 text-xs dark:border-white/15 dark:bg-[#1A1715]" />
                         <div className="flex gap-2"><button type="button" disabled={detailsBusy} onClick={() => void saveCouponDetails(coupon)} className="rounded-md bg-[#176B52] px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">{detailsBusy ? 'Saving…' : 'Save details'}</button><button type="button" onClick={() => setEditingId(null)} className="rounded-md border border-black/15 px-3 py-1.5 text-xs dark:border-white/15">Close</button></div>
                       </div>}
                       {correctionId === coupon.id && <div className="mt-2 min-w-56 space-y-2 rounded-lg border border-amber-500/30 bg-amber-50 p-3 dark:bg-amber-950/20">
