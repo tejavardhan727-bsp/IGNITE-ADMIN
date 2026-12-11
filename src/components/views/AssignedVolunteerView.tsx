@@ -58,6 +58,7 @@ export function AssignedVolunteerView({
   const [form, setForm] = useState<Omit<DirectoryPersonDoc, 'id'>>(EMPTY_VOLUNTEER);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const filtered = useMemo(() => {
@@ -163,6 +164,7 @@ export function AssignedVolunteerView({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
+    setSaveError(null);
     try {
       await onSavePerson(
         {
@@ -173,9 +175,9 @@ export function AssignedVolunteerView({
         creatingNew ? undefined : activeVolunteer?.id,
       );
       setDirty(false);
-      if (creatingNew) {
-        setCreatingNew(false);
-      }
+      if (creatingNew) setCreatingNew(false);
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'The volunteer could not be saved. Please try again.');
     } finally {
       setSaving(false);
     }
@@ -183,9 +185,14 @@ export function AssignedVolunteerView({
 
   const handleDelete = async () => {
     if (!activeVolunteer) return;
-    await onDeletePerson(activeVolunteer);
-    setConfirmDelete(false);
-    setSelectedId(null);
+    setSaveError(null);
+    try {
+      await onDeletePerson(activeVolunteer);
+      setConfirmDelete(false);
+      setSelectedId(null);
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'The volunteer could not be deleted. Please try again.');
+    }
   };
 
   const volunteerExportColumns = [
@@ -436,6 +443,13 @@ export function AssignedVolunteerView({
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-5">
+              {saveError && (
+                <div role="alert" className="rounded-xl border border-[#A62626]/30 bg-[#A62626]/5 px-4 py-3 text-sm text-[#A62626] dark:border-[#C94A4A]/30 dark:bg-[#C94A4A]/10 dark:text-[#F08A8A]">
+                  <p className="font-semibold">Save failed</p>
+                  <p className="mt-1 break-words">{saveError}</p>
+                  <button type="button" onClick={() => setSaveError(null)} className="mt-2 text-xs font-semibold underline">Dismiss</button>
+                </div>
+              )}
               {/* Summary Strip */}
               <div className="flex flex-col justify-between gap-2 rounded-2xl border border-[rgba(26,23,21,0.1)] bg-white p-5 sm:flex-row sm:items-center dark:border-[rgba(245,241,235,0.1)] dark:bg-[#1E1A17]">
                 <div className="min-w-0">
