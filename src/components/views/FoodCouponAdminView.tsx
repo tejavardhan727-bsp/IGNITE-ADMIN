@@ -46,6 +46,7 @@ export const FoodCouponAdminView: React.FC<{ openScannerToken?: number }> = ({ o
   const scannerRef = useRef<Html5QrcodeScanner | null>(null);
   const scanBusyRef = useRef(false);
   const lastScannedRef = useRef('');
+  const scanResultRef = useRef(false);
 
   const callFunction = useCallback(async (payload: Record<string, unknown>) => {
     const accessKey = 'ignite_admin_access_token';
@@ -145,10 +146,11 @@ export const FoodCouponAdminView: React.FC<{ openScannerToken?: number }> = ({ o
     );
     scannerRef.current = scanner;
     scanner.render(async (decodedText) => {
-      if (scanBusyRef.current || lastScannedRef.current === decodedText || scanResult) return;
+      if (scanBusyRef.current || lastScannedRef.current === decodedText || scanResultRef.current) return;
       scanBusyRef.current = true;
       setScanBusy(true);
       setScanResult(null);
+      scanResultRef.current = true;
       try {
         const result = await callFunction({ action: 'redeem', qrValue: decodedText });
         setScanResult(result as ScanResult);
@@ -169,7 +171,7 @@ export const FoodCouponAdminView: React.FC<{ openScannerToken?: number }> = ({ o
       scanBusyRef.current = false;
       lastScannedRef.current = '';
     };
-  }, [scannerOpen, callFunction, loadCoupons, scanResult]);
+  }, [scannerOpen, callFunction, loadCoupons]);
 
   const total = coupons.length;
   const redeemed = coupons.filter((coupon) => coupon.status === 'redeemed').length;
