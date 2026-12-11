@@ -246,6 +246,11 @@ function readStoredState(): LocalPortalState {
     }
     const parsed = JSON.parse(raw) as Partial<LocalPortalState>;
     const fallback = createInitialState();
+    const savedPeople = Array.isArray(parsed.people) ? parsed.people : fallback.people;
+    const hasTrackVolunteerUpdate = savedPeople.some((person) => person.name === 'Harshit') && savedPeople.some((person) => person.name === 'Monisha');
+    const people = hasTrackVolunteerUpdate
+      ? savedPeople
+      : [...savedPeople.filter((person) => person.directoryType !== 'Volunteer'), ...SEED_PEOPLE.filter((person) => person.directoryType === 'Volunteer')];
     return {
       teams: Array.isArray(parsed.teams) ? parsed.teams : fallback.teams,
       timeline: Array.isArray(parsed.timeline) ? parsed.timeline : fallback.timeline,
@@ -256,7 +261,7 @@ function readStoredState(): LocalPortalState {
       announcements: Array.isArray(parsed.announcements)
         ? parsed.announcements
         : fallback.announcements,
-      people: Array.isArray(parsed.people) ? parsed.people : fallback.people,
+      people,
       helpDesk: Array.isArray(parsed.helpDesk) ? parsed.helpDesk : fallback.helpDesk,
       auditLogs: Array.isArray(parsed.auditLogs) ? parsed.auditLogs : fallback.auditLogs,
       eventConfig: parsed.eventConfig ? { ...DEFAULT_EVENT_CONFIG, ...parsed.eventConfig } : fallback.eventConfig,
