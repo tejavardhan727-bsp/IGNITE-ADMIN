@@ -86,6 +86,41 @@ const MORE_SECTIONS = new Set<NavSection>([
 export default function App() {
   const { theme, toggleTheme } = useTheme();
   const data = useAdminData();
+  const [authenticated, setAuthenticated] = useState(() => Boolean(window.localStorage.getItem('ignite_admin_access_token')));
+  const [loginEmail, setLoginEmail] = useState('tejavardhan017@gmail.com');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [loginError, setLoginError] = useState('');
+  const [loginBusy, setLoginBusy] = useState(false);
+
+  const handleAdminLogin = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setLoginBusy(true);
+    setLoginError('');
+    try {
+      const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+        method: 'POST',
+        headers: { apikey: import.meta.env.VITE_SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: loginEmail.trim(), password: loginPassword }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.msg || result.message || 'Sign-in failed. Check your Supabase Auth account and password.');
+      if ((result.user?.email || '').toLowerCase() !== 'tejavardhan017@gmail.com') {
+        await fetch(`${import.meta.env.VITE_SUPABASE_URL}/auth/v1/logout`, {
+          method: 'POST',
+          headers: { apikey: import.meta.env.VITE_SUPABASE_ANON_KEY, Authorization: `Bearer ${result.access_token}` },
+        });
+        throw new Error('This account is not authorized for the IGNITE admin portal.');
+      }
+      window.localStorage.setItem('ignite_admin_access_token', result.access_token);
+      if (result.refresh_token) window.localStorage.setItem('ignite_admin_refresh_token', result.refresh_token);
+      window.location.reload();
+    } catch (error) {
+      setLoginError(error instanceof Error ? error.message : 'Could not sign in.');
+    } finally {
+      setLoginBusy(false);
+    }
+  };
+
   const [activeSection, setActiveSection] = useState<NavSection>('timeline');
   const [selectedTeamId, setSelectedTeamId] = useState<string | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -100,6 +135,28 @@ export default function App() {
     setSelectedTeamId(teamId);
     navigate('team-details');
   };
+
+
+  if (!authenticated) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#F5F1EB] px-5 py-10 text-[#1A1715] dark:bg-[#100E0D] dark:text-[#F5F1EB]">
+        <form onSubmit={handleAdminLogin} className="w-full max-w-md rounded-2xl border border-black/10 bg-white p-7 shadow-xl dark:border-white/10 dark:bg-[#1A1715] sm:p-9">
+          <div className="mb-7">
+            <div className="text-xs font-semibold tracking-[0.22em] text-[#A62626]">IGNITE 2.0</div>
+            <h1 className="mt-2 font-display text-3xl font-semibold">Admin sign in</h1>
+            <p className="mt-2 text-sm text-[#6B5E53] dark:text-[#A89B8E]">Sign in with the authorized Supabase administrator account to publish updates to the participant portal.</p>
+          </div>
+          <label className="mb-1.5 block text-xs font-semibold">Admin email</label>
+          <input type="email" required value={loginEmail} onChange={(e) => setLoginEmail(e.target.value)} className="mb-4 h-11 w-full rounded-lg border border-black/15 bg-transparent px-3 text-sm outline-none focus:border-[#A62626] dark:border-white/15" />
+          <label className="mb-1.5 block text-xs font-semibold">Password</label>
+          <input type="password" required value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} className="h-11 w-full rounded-lg border border-black/15 bg-transparent px-3 text-sm outline-none focus:border-[#A62626] dark:border-white/15" />
+          {loginError && <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-xs text-red-700 dark:bg-red-950/40 dark:text-red-300">{loginError}</p>}
+          <button type="submit" disabled={loginBusy} className="mt-6 h-11 w-full rounded-lg bg-[#231F1D] text-sm font-semibold text-white disabled:opacity-60 dark:bg-[#F5F1EB] dark:text-[#161311]">{loginBusy ? 'Signing in…' : 'Sign in securely'}</button>
+          <p className="mt-4 text-[11px] leading-relaxed text-[#6B5E53] dark:text-[#A89B8E]">Only tejavardhan017@gmail.com is authorized. If this account has not been created in Supabase Auth yet, an administrator must invite/create it in Supabase Dashboard first.</p>
+        </form>
+      </div>
+    );
+  }
 
   const sidebarContent = (
     <div className="flex h-full flex-col justify-between">
