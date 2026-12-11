@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Html5QrcodeScanner } from 'html5-qrcode';
-import { AlertCircle, CheckCircle2, LoaderCircle, QrCode, RefreshCw, ScanLine, ShieldCheck, Utensils } from 'lucide-react';
+import { AlertCircle, CheckCircle2, LoaderCircle, QrCode, RefreshCw, ScanLine, ShieldCheck, Utensils, RotateCcw, Ban, History } from 'lucide-react';
 
 interface CouponRow {
   id: string;
@@ -34,6 +34,10 @@ export const FoodCouponAdminView: React.FC = () => {
   const [scanBusy, setScanBusy] = useState(false);
   const [scanResult, setScanResult] = useState<ScanResult | null>(null);
   const [search, setSearch] = useState('');
+  const [correctionId, setCorrectionId] = useState<string | null>(null);
+  const [correctionReason, setCorrectionReason] = useState('');
+  const [correctionBusy, setCorrectionBusy] = useState(false);
+  const [history, setHistory] = useState<Array<{id:string; coupon_id:string; redeemed_by_email:string; redeemed_at:string; action:string; correction_reason:string|null}>>([]);
   const scannerRef = useRef<Html5QrcodeScanner | null>(null);
   const scanBusyRef = useRef(false);
   const lastScannedRef = useRef('');
@@ -68,7 +72,25 @@ export const FoodCouponAdminView: React.FC = () => {
     }
   }, [callFunction]);
 
-  useEffect(() => { void loadCoupons(); }, [loadCoupons]);
+  const loadHistory = useCallback(async () => {
+    try { const result = await callFunction({ action: 'admin-history' }); setHistory(Array.isArray(result.history) ? result.history : []); }
+    catch { setHistory([]); }
+  }, [callFunction]);
+
+  const correctCoupon = async (coupon: CouponRow, targetStatus: 'active' | 'cancelled') => {
+    if (correctionReason.trim().length < 5) { setLoadError('Please enter a correction reason (at least 5 characters).'); return; }
+    setCorrectionBusy(true); setLoadError('');
+    try {
+      const result = await callFunction({ action: 'correct', couponId: coupon.id, targetStatus, reason: correctionReason.trim() });
+      if (result.status !== 'corrected') throw new Error(result.message || 'Coupon correction was not applied.');
+      setCorrectionId(null); setCorrectionReason('');
+      await Promise.all([loadCoupons(), loadHistory()]);
+      setScanResult({ status: 'invalid', message: `Coupon correction saved: ${result.action}.` });
+    } catch (error) { setLoadError(error instanceof Error ? error.message : 'Could not correct coupon.'); }
+    finally { setCorrectionBusy(false); }
+  };
+
+  useEffect(() => { void loadCoupons(); void loadHistory(); }, [loadCoupons, loadHistory]);
 
   useEffect(() => {
     if (!scannerOpen) return;
@@ -154,9 +176,10 @@ export const FoodCouponAdminView: React.FC = () => {
           {scanBusy && <div className="mt-3 flex items-center gap-2 text-sm"><LoaderCircle className="h-4 w-4 animate-spin" /> Checking coupon with Supabase…</div>}
           {scanResult && (
             <div className={`mt-4 flex items-start gap-3 rounded-xl border p-4 ${scanResult.status === 'redeemed' ? 'border-emerald-500/30 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200' : 'border-red-500/30 bg-red-50 text-red-900 dark:bg-red-950/30 dark:text-red-200'}`}>
-              {scanResult.status === 'redeemed' ? <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" /> : <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />}
+              {scanResult.status === 'redeemed' ? <CheckCircle2 className="mt-0.5 h-7 w-7 shrink-0" /> : <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />}
               <div>
-                <div className="font-semibold">{scanResult.message}</div>
+                <div className={`font-bold ${scanResult.status === 'redeemed' ? 'text-2xl tracking-wide' : ''}`}>{scanResult.status === 'redeemed' ? 'DONE!' : scanResult.message}</div>
+                {scanResult.status === 'redeemed' && <div className="mt-1 text-sm font-semibold">Lunch coupon redeemed successfully.</div>}
                 {scanResult.participant_name && <div className="mt-1 text-sm">Participant: {scanResult.participant_name}</div>}
                 {scanResult.team_name && <div className="text-sm">Team: {scanResult.team_name}</div>}
                 {scanResult.redeemed_at && <div className="mt-1 text-xs">Redeemed: {new Date(scanResult.redeemed_at).toLocaleString()}</div>}
@@ -180,7 +203,7 @@ export const FoodCouponAdminView: React.FC = () => {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[680px] text-left text-sm">
               <thead className="bg-[#F5F1EB] text-xs text-[#6B5E53] dark:bg-[#27211D] dark:text-[#C4B8AA]">
-                <tr><th className="px-4 py-3 font-semibold">Participant</th><th className="px-4 py-3 font-semibold">Team</th><th className="px-4 py-3 font-semibold">Meal</th><th className="px-4 py-3 font-semibold">Status</th><th className="px-4 py-3 font-semibold">Redeemed at</th><th className="px-4 py-3 font-semibold">Redeemed by</th></tr>
+                <tr><th className="px-4 py-3 font-semibold">Participant</th><th className="px-4 py-3 font-semibold">Team</th><th className="px-4 py-3 font-semibold">Meal</th><th className="px-4 py-3 font-semibold">Status</th><th className="px-4 py-3 font-semibold">Redeemed at</th><th className="px-4 py-3 font-semibold">Redeemed by</th><th className="px-4 py-3 font-semibold">Admin correction</th></tr>
               </thead>
               <tbody>
                 {filtered.map((coupon) => (
@@ -191,13 +214,28 @@ export const FoodCouponAdminView: React.FC = () => {
                     <td className="px-4 py-3"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${coupon.status === 'redeemed' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' : coupon.status === 'active' ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300' : 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300'}`}>{coupon.status}</span></td>
                     <td className="px-4 py-3 text-xs text-[#6B5E53] dark:text-[#A89B8E]">{coupon.redeemed_at ? new Date(coupon.redeemed_at).toLocaleString() : '—'}</td>
                     <td className="px-4 py-3 text-xs text-[#6B5E53] dark:text-[#A89B8E]">{coupon.redeemed_by_email || '—'}</td>
+                    <td className="px-4 py-3">
+                      <button type="button" onClick={() => { setCorrectionId(correctionId === coupon.id ? null : coupon.id); setCorrectionReason(''); }} className="rounded-lg border border-black/15 px-3 py-1.5 text-xs font-semibold dark:border-white/15">{coupon.status === 'redeemed' ? 'Reuse' : coupon.status === 'active' ? 'Cancel' : 'Restore'}</button>
+                      {correctionId === coupon.id && <div className="mt-2 min-w-56 space-y-2 rounded-lg border border-amber-500/30 bg-amber-50 p-3 dark:bg-amber-950/20">
+                        <p className="text-xs font-semibold">{coupon.status === 'redeemed' ? 'Reactivate redeemed coupon' : coupon.status === 'active' ? 'Cancel active coupon' : 'Restore cancelled coupon'}</p>
+                        <textarea value={correctionReason} onChange={e => setCorrectionReason(e.target.value)} placeholder="Required reason for audit…" rows={2} maxLength={500} className="w-full rounded-md border border-black/15 bg-white p-2 text-xs dark:border-white/15 dark:bg-[#1A1715]" />
+                        <div className="flex gap-2">
+                          <button type="button" disabled={correctionBusy || correctionReason.trim().length < 5} onClick={() => void correctCoupon(coupon, coupon.status === 'active' ? 'cancelled' : 'active')} className="rounded-md bg-[#A62626] px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">{correctionBusy ? 'Saving…' : 'Confirm'}</button>
+                          <button type="button" onClick={() => setCorrectionId(null)} className="rounded-md border border-black/15 px-3 py-1.5 text-xs dark:border-white/15">Close</button>
+                        </div>
+                      </div>}
+                    </td>
                   </tr>
                 ))}
-                {filtered.length === 0 && <tr><td colSpan={6} className="px-4 py-10 text-center text-sm text-[#6B5E53]">No matching coupons.</td></tr>}
+                {filtered.length === 0 && <tr><td colSpan={7} className="px-4 py-10 text-center text-sm text-[#6B5E53]">No matching coupons.</td></tr>}
               </tbody>
             </table>
           </div>
         )}
+      </section>
+      <section className="rounded-2xl border border-black/10 bg-white p-4 dark:border-white/10 dark:bg-[#1E1A17]">
+        <div className="mb-3 flex items-center gap-2 text-sm font-semibold"><History className="h-4 w-4" /> Recent redemption & correction history</div>
+        {history.length === 0 ? <p className="text-xs text-[#6B5E53] dark:text-[#A89B8E]">No redemption or correction events recorded yet.</p> : <div className="space-y-2">{history.slice(0,20).map(item => <div key={item.id} className="flex flex-col gap-1 border-b border-black/5 pb-2 text-xs dark:border-white/5 sm:flex-row sm:justify-between"><span className="font-semibold capitalize">{item.action.replace('_',' ')}</span><span className="text-[#6B5E53] dark:text-[#A89B8E]">{item.redeemed_by_email} · {new Date(item.redeemed_at).toLocaleString()}</span><span>{item.correction_reason || ''}</span></div>)}</div>}
       </section>
       <div className="flex items-start gap-2 text-xs text-[#6B5E53] dark:text-[#A89B8E]"><ShieldCheck className="h-4 w-4 shrink-0" /> Redemption is validated on the server and recorded in the Supabase redemption audit table. A second scan cannot redeem the same coupon.</div>
     </div>
