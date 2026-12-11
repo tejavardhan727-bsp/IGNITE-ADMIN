@@ -14,7 +14,6 @@ import {
   type DirectoryPersonDoc,
   type EventConfigDoc,
   type FoodCouponDoc,
-  type HelpDeskDoc,
   type PitchingSlotDoc,
   type TeamDoc,
   type TimelineDoc,
@@ -28,7 +27,6 @@ interface ReportsSettingsViewProps {
   foodCoupons: FoodCouponDoc[];
   announcements: AnnouncementDoc[];
   people: DirectoryPersonDoc[];
-  helpDesk: HelpDeskDoc[];
   auditLogs: AuditLogDoc[];
   onSaveConfig: (next: EventConfigDoc) => Promise<void>;
 }
@@ -43,7 +41,6 @@ export function ReportsSettingsView({
   foodCoupons,
   announcements,
   people,
-  helpDesk,
   auditLogs,
   onSaveConfig,
 }: ReportsSettingsViewProps) {
@@ -97,7 +94,7 @@ export function ReportsSettingsView({
     { key: 'participantName', label: 'Participant' },
     { key: 'teamId', label: 'Team ID' },
     { key: 'teamName', label: 'Team Name' },
-    { key: 'dietType', label: 'Diet Type' },
+    { key: 'dietType', label: 'Food Type' },
     { key: 'counterLocation', label: 'Counter' },
     { key: 'status', label: 'Status' },
     { key: 'redeemedAt', label: 'Redeemed At' },
@@ -283,7 +280,7 @@ export function ReportsSettingsView({
         downloadPdf(
           'ignite2-audit-log.pdf',
           'Admin Portal Audit Log',
-          `${auditLogs.length} recorded administrative action(s) · ${announcements.length} notices · ${helpDesk.length} help desk entries`,
+          `${auditLogs.length} recorded administrative action(s) · ${announcements.length} notices`,
           auditCols,
           auditLogs.map((l) => ({ ...l })),
         ),
