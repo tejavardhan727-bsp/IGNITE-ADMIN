@@ -8,7 +8,6 @@ export type NavSection =
   | 'coupons'
   | 'announcements'
   | 'people'
-  | 'helpdesk'
   | 'reports'
   | 'logout';
 
