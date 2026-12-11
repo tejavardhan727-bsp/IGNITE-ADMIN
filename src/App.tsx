@@ -29,6 +29,7 @@ import { TeamDetailsView } from './components/views/TeamDetailsView';
 import { AssignedVolunteerView } from './components/views/AssignedVolunteerView';
 import { PitchingView } from './components/views/PitchingView';
 import { CouponsView } from './components/views/CouponsView';
+import { FoodCouponAdminView } from './components/views/FoodCouponAdminView';
 import { AnnouncementsView } from './components/views/AnnouncementsView';
 import { PeopleView } from './components/views/PeopleView';
 import { HelpDeskView } from './components/views/HelpDeskView';
@@ -480,13 +481,7 @@ export default function App() {
           )}
 
           {activeSection === 'coupons' && (
-            <CouponsView
-              coupons={data.foodCoupons}
-              openScannerToken={openScannerToken}
-              onSaveCoupon={data.saveFoodCoupon}
-              onToggleRedeem={data.toggleCouponRedemption}
-              onDeleteCoupon={data.deleteFoodCoupon}
-            />
+            <FoodCouponAdminView openScannerToken={openScannerToken} />
           )}
 
           {activeSection === 'announcements' && (
