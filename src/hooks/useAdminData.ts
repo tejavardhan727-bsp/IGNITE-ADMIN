@@ -65,7 +65,7 @@ function adminHeaders(token: string) {
 
 
 async function saveFinalistTeamRecord(team: TeamDoc, existingId?: string): Promise<string> {
-  const token = window.localStorage.getItem(ADMIN_TOKEN_KEY);
+  const token = await getValidAdminToken();
   if (!token) throw new Error('Sign in to save finalist changes.');
   const payload = {
     registration_id: team.registrationId || null,
@@ -108,8 +108,39 @@ async function saveFinalistTeamRecord(team: TeamDoc, existingId?: string): Promi
   return rows[0].id;
 }
 
+
+async function syncFinalistMemberNames(teamId: string, names: string[]) {
+  const token = await getValidAdminToken();
+  if (!token) throw new Error('Sign in to edit participant names.');
+  const base = `${SUPABASE_URL}/rest/v1/finalist_members`;
+  const headers = adminHeaders(token);
+  const query = new URLSearchParams({ select: 'id,display_order', team_id: `eq.${teamId}`, order: 'display_order.asc' });
+  const read = await fetch(`${base}?${query.toString()}`, { headers });
+  if (!read.ok) throw new Error(`Could not load team members (${read.status}).`);
+  const existing: Array<{ id: string; display_order: number }> = await read.json();
+  const cleanNames = names.map((name) => truncateStr(name, 100)).filter(Boolean);
+  for (let index = 0; index < cleanNames.length; index += 1) {
+    if (existing[index]) {
+      const update = await fetch(`${base}?id=eq.${existing[index].id}`, {
+        method: 'PATCH', headers, body: JSON.stringify({ member_name: cleanNames[index], display_order: index }),
+      });
+      if (!update.ok) throw new Error(`Could not update participant ${index + 1} (${update.status}).`);
+    } else {
+      const create = await fetch(base, {
+        method: 'POST', headers: { ...headers, Prefer: 'return=minimal' },
+        body: JSON.stringify({ team_id: teamId, member_name: cleanNames[index], member_role: 'Member', display_order: index }),
+      });
+      if (!create.ok) throw new Error(`Could not add participant ${index + 1} (${create.status}).`);
+    }
+  }
+  for (const stale of existing.slice(cleanNames.length)) {
+    const remove = await fetch(`${base}?id=eq.${stale.id}`, { method: 'DELETE', headers });
+    if (!remove.ok) throw new Error(`Could not remove an extra participant (${remove.status}).`);
+  }
+}
+
 async function updateFinalistTeamCheckIn(team: TeamDoc, checkedIn: boolean, status: TeamDoc['registrationStatus']) {
-  const token = window.localStorage.getItem(ADMIN_TOKEN_KEY);
+  const token = await getValidAdminToken();
   if (!token) throw new Error('Sign in to save check-in changes.');
   const response = await fetch(`${SUPABASE_URL}/rest/v1/finalist_teams?id=eq.${team.id}`, {
     method: 'PATCH',
@@ -478,6 +509,7 @@ export function useAdminData() {
 
       const savedId = await saveFinalistTeamRecord(sanitized, existingId);
       sanitized.id = savedId;
+      await syncFinalistMemberNames(savedId, sanitized.memberNames);
 
       setState((prev) => {
         const exists = prev.teams.some((t) => t.id === savedId);
@@ -580,7 +612,7 @@ export function useAdminData() {
 
   const deleteTeam = useCallback(
     async (team: TeamDoc) => {
-      const token = window.localStorage.getItem(ADMIN_TOKEN_KEY);
+      const token = await getValidAdminToken();
       if (!token) throw new Error('Sign in to remove finalist teams.');
       const response = await fetch(`${SUPABASE_URL}/rest/v1/finalist_teams?id=eq.${team.id}`, {
         method: 'DELETE', headers: adminHeaders(token),
