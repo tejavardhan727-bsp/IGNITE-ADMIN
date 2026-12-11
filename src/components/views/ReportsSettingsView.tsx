@@ -1,0 +1,404 @@
+import React, { useEffect, useState } from 'react';
+import { Download, ExternalLink, FileJson, Printer, Save } from 'lucide-react';
+import { INPUT_CLASS, LABEL_CLASS } from '../ui/ModalShell';
+import { downloadCsv, downloadJson } from '../../utils/exportUtils';
+import type {
+  AnnouncementDoc,
+  AuditLogDoc,
+  DirectoryPersonDoc,
+  EventConfigDoc,
+  FoodCouponDoc,
+  HelpDeskDoc,
+  PitchingSlotDoc,
+  TeamDoc,
+  TimelineDoc,
+} from '../../types/admin';
+
+interface ReportsSettingsViewProps {
+  eventConfig: EventConfigDoc;
+  teams: TeamDoc[];
+  timeline: TimelineDoc[];
+  pitchingSlots: PitchingSlotDoc[];
+  foodCoupons: FoodCouponDoc[];
+  announcements: AnnouncementDoc[];
+  people: DirectoryPersonDoc[];
+  helpDesk: HelpDeskDoc[];
+  auditLogs: AuditLogDoc[];
+  onSaveConfig: (next: EventConfigDoc) => Promise<void>;
+}
+
+const LIVE_PORTAL_URL = 'https://pesceignite2finale.vercel.app/';
+
+export function ReportsSettingsView({
+  eventConfig,
+  teams,
+  timeline,
+  pitchingSlots,
+  foodCoupons,
+  announcements,
+  people,
+  helpDesk,
+  auditLogs,
+  onSaveConfig,
+}: ReportsSettingsViewProps) {
+  const [form, setForm] = useState<EventConfigDoc>(eventConfig);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setForm(eventConfig);
+  }, [eventConfig]);
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await onSaveConfig(form);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const reportPacks = [
+    {
+      title: 'Finalist Teams & Check-In Roster',
+      count: `${teams.length} teams`,
+      description: 'Complete team IDs, institutions, tracks, project titles, leaders, and check-in statuses.',
+      onCsv: () =>
+        downloadCsv(
+          'ignite2-teams-report.csv',
+          [
+            { key: 'teamId', label: 'Team ID' },
+            { key: 'registrationId', label: 'Registration ID' },
+            { key: 'teamName', label: 'Team Name' },
+            { key: 'college', label: 'College' },
+            { key: 'track', label: 'Track' },
+            { key: 'registrationStatus', label: 'Registration Status' },
+            { key: 'checkedIn', label: 'Checked In' },
+            { key: 'memberCount', label: 'Members' },
+            { key: 'leaderName', label: 'Leader' },
+            { key: 'leaderEmail', label: 'Email' },
+            { key: 'leaderPhone', label: 'Phone' },
+            { key: 'assignedPitchSlotId', label: 'Pitch Slot' },
+          ],
+          teams.map((t) => ({ ...t })),
+        ),
+      onJson: () => downloadJson('ignite2-teams-report.json', teams),
+    },
+    {
+      title: 'Hospitality & Meal Coupon Ledger',
+      count: `${foodCoupons.length} passes`,
+      description: 'Individual meal coupon codes, dietary preferences, counter locations, and redemption timestamps.',
+      onCsv: () =>
+        downloadCsv(
+          'ignite2-coupons-report.csv',
+          [
+            { key: 'couponCode', label: 'Coupon Code' },
+            { key: 'participantName', label: 'Participant' },
+            { key: 'teamId', label: 'Team ID' },
+            { key: 'teamName', label: 'Team Name' },
+            { key: 'dietType', label: 'Diet Type' },
+            { key: 'counterLocation', label: 'Counter' },
+            { key: 'status', label: 'Status' },
+            { key: 'redeemedAt', label: 'Redeemed At' },
+          ],
+          foodCoupons.map((c) => ({ ...c })),
+        ),
+      onJson: () => downloadJson('ignite2-coupons-report.json', foodCoupons),
+    },
+    {
+      title: 'Evaluation Pitching Queue & Agenda',
+      count: `${pitchingSlots.length} slots · ${timeline.length} sessions`,
+      description: 'Stage Alpha and Stage Beta evaluation sequence, reporting times, and 16-session offline schedule.',
+      onCsv: () =>
+        downloadCsv(
+          'ignite2-pitching-report.csv',
+          [
+            { key: 'sequenceNumber', label: 'Sequence' },
+            { key: 'slotCode', label: 'Slot Code' },
+            { key: 'teamId', label: 'Team ID' },
+            { key: 'teamLabel', label: 'Team Name' },
+            { key: 'reportingTime', label: 'Reporting Time' },
+            { key: 'venue', label: 'Stage Venue' },
+            { key: 'status', label: 'Queue State' },
+          ],
+          pitchingSlots.map((s) => ({ ...s })),
+        ),
+      onJson: () => downloadJson('ignite2-schedule-pitching.json', { timeline, pitchingSlots }),
+    },
+    {
+      title: 'Judges, Volunteers & Full Snapshot',
+      count: `${people.length} personnel · ${auditLogs.length} logs`,
+      description: 'Jury panel, assigned volunteers, organising crew contacts, and full admin backup.',
+      onCsv: () =>
+        downloadCsv(
+          'ignite2-audit-log.csv',
+          [
+            { key: 'createdAtLabel', label: 'Timestamp' },
+            { key: 'actorName', label: 'Operator' },
+            { key: 'module', label: 'Module' },
+            { key: 'action', label: 'Action' },
+            { key: 'target', label: 'Target' },
+            { key: 'summary', label: 'Summary' },
+          ],
+          auditLogs.map((l) => ({ ...l })),
+        ),
+      onJson: () =>
+        downloadJson('ignite2-full-portal-snapshot.json', {
+          exportedAt: new Date().toISOString(),
+          portalUrl: LIVE_PORTAL_URL,
+          eventConfig,
+          teams,
+          timeline,
+          pitchingSlots,
+          foodCoupons,
+          announcements,
+          people,
+          helpDesk,
+          auditLogs,
+        }),
+    },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div>
+          <h2 className="font-display text-xl font-semibold tracking-tight">
+            Reports &amp; Event Configuration
+          </h2>
+          <p className="mt-0.5 text-xs text-[#6B5E53] dark:text-[#A89B8E]">
+            Export operational CSV / JSON packs or update global IGNITE 2.0 metadata
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <a
+            href={LIVE_PORTAL_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="no-print inline-flex h-11 items-center gap-2 rounded-lg border border-[rgba(26,23,21,0.14)] bg-white px-4 text-xs font-medium text-[#7C5A43] transition-colors hover:bg-[#F3EFEA] whitespace-nowrap dark:border-[rgba(245,241,235,0.14)] dark:bg-[#1E1A17] dark:text-[#C49A7B] dark:hover:bg-[#27211D]"
+          >
+            <ExternalLink className="h-4 w-4" />
+            <span>Finalist Portal</span>
+          </a>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="no-print inline-flex h-11 items-center gap-2 rounded-lg border border-[rgba(26,23,21,0.14)] bg-white px-4 text-xs font-medium text-[#1A1715] transition-colors hover:bg-[#F3EFEA] whitespace-nowrap dark:border-[rgba(245,241,235,0.14)] dark:bg-[#1E1A17] dark:text-[#F5F1EB] dark:hover:bg-[#27211D]"
+          >
+            <Printer className="h-4 w-4" />
+            <span>Print Summary</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Export Center Grid */}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        {reportPacks.map((pack) => (
+          <div
+            key={pack.title}
+            className="flex flex-col justify-between rounded-xl border border-[rgba(26,23,21,0.1)] bg-white p-5 dark:border-[rgba(245,241,235,0.1)] dark:bg-[#1E1A17]"
+          >
+            <div>
+              <div className="flex items-baseline justify-between gap-2">
+                <h3 className="font-display text-sm font-semibold text-[#1A1715] dark:text-[#F5F1EB]">
+                  {pack.title}
+                </h3>
+                <span className="font-mono-num shrink-0 text-[11px] text-[#7C5A43] dark:text-[#C49A7B]">
+                  {pack.count}
+                </span>
+              </div>
+              <p className="mt-1.5 text-xs leading-relaxed text-[#6B5E53] dark:text-[#A89B8E]">
+                {pack.description}
+              </p>
+            </div>
+            <div className="no-print mt-4 flex flex-wrap items-center gap-2.5 border-t border-[rgba(26,23,21,0.08)] pt-4 dark:border-[rgba(245,241,235,0.08)]">
+              <button
+                type="button"
+                onClick={pack.onCsv}
+                className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#231F1D] px-3.5 text-xs font-medium text-white transition-colors hover:bg-[#3A322E] whitespace-nowrap dark:bg-[#F5F1EB] dark:text-[#161311] dark:hover:bg-[#E5DDD3]"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span>Download CSV</span>
+              </button>
+              <button
+                type="button"
+                onClick={pack.onJson}
+                className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-[rgba(26,23,21,0.14)] px-3.5 text-xs font-medium text-[#1A1715] transition-colors hover:bg-[#F3EFEA] whitespace-nowrap dark:border-[rgba(245,241,235,0.14)] dark:text-[#F5F1EB] dark:hover:bg-[#27211D]"
+              >
+                <FileJson className="h-3.5 w-3.5" />
+                <span>Export JSON</span>
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Global Event Metadata Editor */}
+      <form
+        onSubmit={handleSave}
+        className="rounded-xl border border-[rgba(26,23,21,0.1)] bg-white p-5 sm:p-6 dark:border-[rgba(245,241,235,0.1)] dark:bg-[#1E1A17]"
+      >
+        <div className="border-b border-[rgba(26,23,21,0.1)] pb-4 dark:border-[rgba(245,241,235,0.1)]">
+          <h3 className="font-display text-sm font-semibold text-[#1A1715] dark:text-[#F5F1EB]">
+            IGNITE 2.0 Global Portal Settings
+          </h3>
+          <p className="mt-0.5 text-xs text-[#6B5E53] dark:text-[#A89B8E]">
+            Controls competition branding, countdown target, venue, and official organizer contact details
+          </p>
+        </div>
+
+        <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label className={LABEL_CLASS}>Event Name</label>
+            <input
+              maxLength={80}
+              value={form.eventName}
+              onChange={(e) => setForm({ ...form, eventName: e.target.value })}
+              className={INPUT_CLASS}
+            />
+          </div>
+          <div>
+            <label className={LABEL_CLASS}>Subtitle</label>
+            <input
+              maxLength={120}
+              value={form.subtitle}
+              onChange={(e) => setForm({ ...form, subtitle: e.target.value })}
+              className={INPUT_CLASS}
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <label className={LABEL_CLASS}>Tagline</label>
+            <input
+              maxLength={200}
+              value={form.tagline}
+              onChange={(e) => setForm({ ...form, tagline: e.target.value })}
+              className={INPUT_CLASS}
+            />
+          </div>
+          <div>
+            <label className={LABEL_CLASS}>Competition Date Display</label>
+            <input
+              maxLength={80}
+              value={form.eventDateDisplay}
+              onChange={(e) => setForm({ ...form, eventDateDisplay: e.target.value })}
+              className={INPUT_CLASS}
+            />
+          </div>
+          <div>
+            <label className={LABEL_CLASS}>Countdown Target (ISO Timestamp)</label>
+            <input
+              maxLength={40}
+              value={form.eventDateISO}
+              onChange={(e) => setForm({ ...form, eventDateISO: e.target.value })}
+              className={`${INPUT_CLASS} font-mono-num`}
+            />
+          </div>
+          <div>
+            <label className={LABEL_CLASS}>Primary Venue</label>
+            <input
+              maxLength={160}
+              value={form.venueDisplay}
+              onChange={(e) => setForm({ ...form, venueDisplay: e.target.value })}
+              className={INPUT_CLASS}
+            />
+          </div>
+          <div>
+            <label className={LABEL_CLASS}>Total Finalist Team Capacity</label>
+            <input
+              type="number"
+              min={1}
+              max={500}
+              value={form.totalFinalistTeams}
+              onChange={(e) => setForm({ ...form, totalFinalistTeams: Number(e.target.value) })}
+              className={`${INPUT_CLASS} font-mono-num`}
+            />
+          </div>
+          <div>
+            <label className={LABEL_CLASS}>Organizing Institution</label>
+            <input
+              maxLength={160}
+              value={form.institutionName}
+              onChange={(e) => setForm({ ...form, institutionName: e.target.value })}
+              className={INPUT_CLASS}
+            />
+          </div>
+          <div>
+            <label className={LABEL_CLASS}>Department / Centre</label>
+            <input
+              maxLength={160}
+              value={form.departmentName}
+              onChange={(e) => setForm({ ...form, departmentName: e.target.value })}
+              className={INPUT_CLASS}
+            />
+          </div>
+          <div>
+            <label className={LABEL_CLASS}>Organizer Email</label>
+            <input
+              type="email"
+              maxLength={160}
+              value={form.organizerEmail}
+              onChange={(e) => setForm({ ...form, organizerEmail: e.target.value })}
+              className={INPUT_CLASS}
+            />
+          </div>
+          <div>
+            <label className={LABEL_CLASS}>Organizer Phone</label>
+            <input
+              maxLength={32}
+              value={form.organizerPhone}
+              onChange={(e) => setForm({ ...form, organizerPhone: e.target.value })}
+              className={INPUT_CLASS}
+            />
+          </div>
+        </div>
+
+        <div className="no-print mt-6 flex justify-end border-t border-[rgba(26,23,21,0.1)] pt-4 dark:border-[rgba(245,241,235,0.1)]">
+          <button
+            type="submit"
+            disabled={saving}
+            className="inline-flex h-11 items-center gap-2 rounded-lg bg-[#231F1D] px-5 text-xs font-medium text-white transition-colors hover:bg-[#3A322E] disabled:opacity-60 dark:bg-[#F5F1EB] dark:text-[#161311] dark:hover:bg-[#E5DDD3]"
+          >
+            <Save className="h-4 w-4" />
+            <span>{saving ? 'Saving Settings...' : 'Save Configuration'}</span>
+          </button>
+        </div>
+      </form>
+
+      {/* Recent Admin Activity */}
+      <div className="overflow-hidden rounded-xl border border-[rgba(26,23,21,0.1)] bg-white dark:border-[rgba(245,241,235,0.1)] dark:bg-[#1E1A17]">
+        <div className="border-b border-[rgba(26,23,21,0.1)] px-5 py-4 dark:border-[rgba(245,241,235,0.1)]">
+          <h3 className="font-display text-sm font-semibold text-[#1A1715] dark:text-[#F5F1EB]">
+            Recent Admin Activity
+          </h3>
+          <p className="mt-0.5 text-xs text-[#6B5E53] dark:text-[#A89B8E]">
+            Latest changes recorded across schedule, teams, coupons, and broadcasts
+          </p>
+        </div>
+        <div className="divide-y divide-[rgba(26,23,21,0.07)] dark:divide-[rgba(245,241,235,0.08)]">
+          {auditLogs.slice(0, 12).map((log) => (
+            <div
+              key={log.id}
+              className="flex flex-col justify-between gap-1 px-5 py-3 text-xs sm:flex-row sm:items-center"
+            >
+              <div className="min-w-0">
+                <span className="font-medium text-[#7C5A43] dark:text-[#C49A7B]">{log.module}</span>
+                <span className="mx-1.5 text-[#6B5E53]/50" aria-hidden="true">·</span>
+                <span className="font-medium text-[#1A1715] dark:text-[#F5F1EB]">{log.action}</span>
+                <span className="mx-1.5 text-[#6B5E53]/50" aria-hidden="true">·</span>
+                <span className="text-[#6B5E53] dark:text-[#A89B8E]">{log.summary}</span>
+              </div>
+              <span className="font-mono-num shrink-0 text-[11px] text-[#6B5E53] dark:text-[#A89B8E]">
+                {log.createdAtLabel}
+              </span>
+            </div>
+          ))}
+          {auditLogs.length === 0 && (
+            <div className="px-5 py-8 text-center text-xs text-[#6B5E53] dark:text-[#A89B8E]">
+              No activity recorded yet.
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,6 @@
+{
+  "name": "IGNITE 2.0 Admin",
+  "description": "Operations and content administration dashboard for the IGNITE 2.0 Finalist Portal with real-time timeline control, QR coupon scanning, and exportable reports.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
