@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Download,
+  FileSpreadsheet,
+  FileText,
   Plus,
   RotateCcw,
   Save,
@@ -8,7 +9,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { INPUT_CLASS, LABEL_CLASS } from '../ui/ModalShell';
-import { downloadCsv } from '../../utils/exportUtils';
+import { downloadExcel, downloadPdf } from '../../utils/exportUtils';
 import type { DirectoryPersonDoc, TeamDoc } from '../../types/admin';
 
 interface AssignedVolunteerViewProps {
@@ -187,34 +188,61 @@ export function AssignedVolunteerView({
     setSelectedId(null);
   };
 
-  const handleExportVolunteers = () => {
-    downloadCsv(
-      'ignite2-assigned-volunteers.csv',
+  const volunteerExportColumns = [
+    { key: 'code', label: 'Volunteer ID' },
+    { key: 'name', label: 'Full Name' },
+    { key: 'usnOrId', label: 'USN / Roll No' },
+    { key: 'roleTitle', label: 'Role / Duty' },
+    { key: 'category', label: 'Duty Category' },
+    { key: 'department', label: 'Department' },
+    { key: 'college', label: 'College' },
+    { key: 'phone', label: 'Phone' },
+    { key: 'email', label: 'Email' },
+    { key: 'linkedin', label: 'LinkedIn' },
+    { key: 'location', label: 'Station / Location' },
+    { key: 'shiftWindow', label: 'Shift Window' },
+    { key: 'assignedTeamId', label: 'Assigned Team ID' },
+    { key: 'assignedTeamName', label: 'Assigned Team Name' },
+    { key: 'priority', label: 'Lead Volunteer' },
+    { key: 'notes', label: 'Notes' },
+  ] as const;
+
+  const volunteerExportRows = () =>
+    volunteers.map((v) => ({
+      ...v,
+      usnOrId: v.usnOrId || '',
+      shiftWindow: v.shiftWindow || '',
+      linkedin: (v as unknown as { linkedin?: string }).linkedin || '',
+      notes: v.notes || '',
+      priority: v.priority ? 'Yes' : 'No',
+    }));
+
+  const handleExportVolunteersExcel = () => {
+    downloadExcel(
+      'ignite2-assigned-volunteers.xlsx',
+      'Assigned Volunteers',
+      volunteerExportColumns,
+      volunteerExportRows(),
+    );
+  };
+
+  const handleExportVolunteersPdf = () => {
+    downloadPdf(
+      'ignite2-assigned-volunteers.pdf',
+      'Assigned Volunteers Roster',
+      `${volunteers.length} volunteers · ${assignedCount} assigned to teams`,
       [
-        { key: 'code', label: 'Volunteer ID' },
-        { key: 'name', label: 'Full Name' },
-        { key: 'usnOrId', label: 'USN / Roll No' },
-        { key: 'roleTitle', label: 'Role / Duty' },
-        { key: 'category', label: 'Duty Category' },
-        { key: 'department', label: 'Department' },
-        { key: 'college', label: 'College' },
+        { key: 'code', label: 'ID' },
+        { key: 'name', label: 'Name' },
+        { key: 'roleTitle', label: 'Role' },
+        { key: 'department', label: 'Dept' },
         { key: 'phone', label: 'Phone' },
         { key: 'email', label: 'Email' },
-        { key: 'linkedin', label: 'LinkedIn' },
-        { key: 'location', label: 'Station / Location' },
-        { key: 'shiftWindow', label: 'Shift Window' },
-        { key: 'assignedTeamId', label: 'Assigned Team ID' },
-        { key: 'assignedTeamName', label: 'Assigned Team Name' },
-        { key: 'priority', label: 'Lead Volunteer' },
-        { key: 'notes', label: 'Notes' },
+        { key: 'location', label: 'Station' },
+        { key: 'assignedTeamId', label: 'Team ID' },
+        { key: 'assignedTeamName', label: 'Assigned Team' },
       ],
-      volunteers.map((v) => ({
-        ...v,
-        usnOrId: v.usnOrId || '',
-        shiftWindow: v.shiftWindow || '',
-        notes: v.notes || '',
-        priority: v.priority ? 'Yes' : 'No',
-      })),
+      volunteerExportRows(),
     );
   };
 
@@ -238,14 +266,22 @@ export function AssignedVolunteerView({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={handleExportVolunteers}
+            onClick={handleExportVolunteersExcel}
             className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[rgba(26,23,21,0.14)] bg-white px-3.5 text-xs font-medium text-[#1A1715] transition-colors hover:bg-[#F3EFEA] whitespace-nowrap dark:border-[rgba(245,241,235,0.14)] dark:bg-[#1E1A17] dark:text-[#F5F1EB] dark:hover:bg-[#27211D]"
           >
-            <Download className="h-4 w-4" />
-            <span>Export CSV</span>
+            <FileSpreadsheet className="h-4 w-4" />
+            <span>Export Excel</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleExportVolunteersPdf}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[rgba(26,23,21,0.14)] bg-white px-3.5 text-xs font-medium text-[#1A1715] transition-colors hover:bg-[#F3EFEA] whitespace-nowrap dark:border-[rgba(245,241,235,0.14)] dark:bg-[#1E1A17] dark:text-[#F5F1EB] dark:hover:bg-[#27211D]"
+          >
+            <FileText className="h-4 w-4" />
+            <span>Export PDF</span>
           </button>
           <button
             type="button"

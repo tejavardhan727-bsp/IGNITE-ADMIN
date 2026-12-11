@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { Download, Pencil, Plus, Trash2 } from 'lucide-react';
+import { FileSpreadsheet, FileText, Pencil, Plus, Trash2 } from 'lucide-react';
 import { INPUT_CLASS, LABEL_CLASS, ModalShell } from '../ui/ModalShell';
-import { downloadCsv } from '../../utils/exportUtils';
+import { downloadExcel, downloadPdf } from '../../utils/exportUtils';
 import type { DirectoryPersonDoc } from '../../types/admin';
 
 interface PeopleViewProps {
@@ -71,21 +71,47 @@ export function PeopleView({
     }
   };
 
-  const handleExport = () => {
-    downloadCsv(
-      'ignite2-judges-volunteers-staff.csv',
-      [
-        { key: 'directoryType', label: 'Directory' },
-        { key: 'code', label: 'Code' },
-        { key: 'name', label: 'Name' },
-        { key: 'roleTitle', label: 'Role / Designation' },
-        { key: 'department', label: 'Department' },
-        { key: 'college', label: 'College' },
-        { key: 'phone', label: 'Phone' },
-        { key: 'email', label: 'Email' },
-        { key: 'location', label: 'Station / Location' },
-        { key: 'assignedTeamName', label: 'Assigned Team' },
-      ],
+  const peopleExcelCols = [
+    { key: 'directoryType', label: 'Directory' },
+    { key: 'code', label: 'Code' },
+    { key: 'name', label: 'Name' },
+    { key: 'roleTitle', label: 'Role / Designation' },
+    { key: 'department', label: 'Department' },
+    { key: 'college', label: 'College' },
+    { key: 'phone', label: 'Phone' },
+    { key: 'email', label: 'Email' },
+    { key: 'linkedin', label: 'LinkedIn' },
+    { key: 'location', label: 'Station / Location' },
+    { key: 'assignedTeamName', label: 'Assigned Team' },
+  ] as const;
+
+  const peoplePdfCols = [
+    { key: 'directoryType', label: 'Directory' },
+    { key: 'code', label: 'Code' },
+    { key: 'name', label: 'Name' },
+    { key: 'roleTitle', label: 'Role' },
+    { key: 'department', label: 'Dept' },
+    { key: 'phone', label: 'Phone' },
+    { key: 'email', label: 'Email' },
+    { key: 'location', label: 'Station' },
+    { key: 'assignedTeamName', label: 'Assigned Team' },
+  ] as const;
+
+  const handleExportExcel = () => {
+    downloadExcel(
+      'ignite2-judges-volunteers-staff.xlsx',
+      'Judges & Staff',
+      peopleExcelCols,
+      filtered.map((p) => ({ ...p, linkedin: p.linkedin || '' })),
+    );
+  };
+
+  const handleExportPdf = () => {
+    downloadPdf(
+      'ignite2-judges-volunteers-staff.pdf',
+      'Judges, Volunteers & Organising Crew',
+      `${filtered.length} personnel record(s)`,
+      peoplePdfCols,
       filtered.map((p) => ({ ...p })),
     );
   };
@@ -106,11 +132,19 @@ export function PeopleView({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={handleExport}
+            onClick={handleExportExcel}
             className="inline-flex h-11 items-center gap-2 rounded-lg border border-[rgba(26,23,21,0.14)] bg-white px-3.5 text-xs font-medium text-[#1A1715] transition-colors hover:bg-[#F3EFEA] whitespace-nowrap dark:border-[rgba(245,241,235,0.14)] dark:bg-[#1E1A17] dark:text-[#F5F1EB] dark:hover:bg-[#27211D]"
           >
-            <Download className="h-4 w-4" />
-            <span>Export CSV</span>
+            <FileSpreadsheet className="h-4 w-4" />
+            <span>Export Excel</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleExportPdf}
+            className="inline-flex h-11 items-center gap-2 rounded-lg border border-[rgba(26,23,21,0.14)] bg-white px-3.5 text-xs font-medium text-[#1A1715] transition-colors hover:bg-[#F3EFEA] whitespace-nowrap dark:border-[rgba(245,241,235,0.14)] dark:bg-[#1E1A17] dark:text-[#F5F1EB] dark:hover:bg-[#27211D]"
+          >
+            <FileText className="h-4 w-4" />
+            <span>Export PDF</span>
           </button>
           <button
             type="button"

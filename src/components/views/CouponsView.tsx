@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { Check, Download, Plus, QrCode, RotateCcw, Search, Trash2 } from 'lucide-react';
+import { Check, FileSpreadsheet, FileText, Plus, QrCode, RotateCcw, Search, Trash2 } from 'lucide-react';
 import { INPUT_CLASS, LABEL_CLASS, ModalShell } from '../ui/ModalShell';
 import { QrScannerModal } from '../ui/QrScannerModal';
-import { downloadCsv } from '../../utils/exportUtils';
+import { downloadExcel, downloadPdf } from '../../utils/exportUtils';
 import type { FoodCouponDoc } from '../../types/admin';
 
 interface CouponsViewProps {
@@ -99,19 +99,32 @@ export function CouponsView({
     }
   };
 
-  const handleExport = () => {
-    downloadCsv(
-      'ignite2-food-coupons.csv',
-      [
-        { key: 'couponCode', label: 'Coupon Code' },
-        { key: 'participantName', label: 'Participant' },
-        { key: 'teamId', label: 'Team ID' },
-        { key: 'teamName', label: 'Team Name' },
-        { key: 'dietType', label: 'Diet' },
-        { key: 'counterLocation', label: 'Counter' },
-        { key: 'status', label: 'Status' },
-        { key: 'redeemedAt', label: 'Redeemed At' },
-      ],
+  const couponExportCols = [
+    { key: 'couponCode', label: 'Coupon Code' },
+    { key: 'participantName', label: 'Participant' },
+    { key: 'teamId', label: 'Team ID' },
+    { key: 'teamName', label: 'Team Name' },
+    { key: 'dietType', label: 'Diet' },
+    { key: 'counterLocation', label: 'Counter' },
+    { key: 'status', label: 'Status' },
+    { key: 'redeemedAt', label: 'Redeemed At' },
+  ] as const;
+
+  const handleExportExcel = () => {
+    downloadExcel(
+      'ignite2-food-coupons.xlsx',
+      'Food Coupons',
+      couponExportCols,
+      filtered.map((c) => ({ ...c })),
+    );
+  };
+
+  const handleExportPdf = () => {
+    downloadPdf(
+      'ignite2-food-coupons.pdf',
+      'Food Coupons & Meal Redemption Ledger',
+      `${filtered.length} meal pass(es) · ${redeemedCount} redeemed`,
+      couponExportCols,
       filtered.map((c) => ({ ...c })),
     );
   };
@@ -154,11 +167,19 @@ export function CouponsView({
           </button>
           <button
             type="button"
-            onClick={handleExport}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[rgba(26,23,21,0.14)] bg-white px-3.5 text-xs font-medium text-[#1A1715] transition-colors hover:bg-[#F3EFEA] whitespace-nowrap dark:border-[rgba(245,241,235,0.14)] dark:bg-[#1E1A17] dark:text-[#F5F1EB]"
+            onClick={handleExportExcel}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[rgba(26,23,21,0.14)] bg-white px-3.5 text-xs font-medium text-[#1A1715] transition-colors hover:bg-[#F3EFEA] whitespace-nowrap dark:border-[rgba(245,241,235,0.14)] dark:bg-[#1E1A17] dark:text-[#F5F1EB] dark:hover:bg-[#27211D]"
           >
-            <Download className="h-3.5 w-3.5" />
-            <span>Export CSV</span>
+            <FileSpreadsheet className="h-3.5 w-3.5" />
+            <span>Export Excel</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleExportPdf}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[rgba(26,23,21,0.14)] bg-white px-3.5 text-xs font-medium text-[#1A1715] transition-colors hover:bg-[#F3EFEA] whitespace-nowrap dark:border-[rgba(245,241,235,0.14)] dark:bg-[#1E1A17] dark:text-[#F5F1EB] dark:hover:bg-[#27211D]"
+          >
+            <FileText className="h-3.5 w-3.5" />
+            <span>Export PDF</span>
           </button>
         </div>
       </div>

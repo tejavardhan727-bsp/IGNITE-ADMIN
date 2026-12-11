@@ -1,8 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { Download, ExternalLink, FileJson, Printer, Save } from 'lucide-react';
+import { ExternalLink, FileSpreadsheet, FileText, Printer, Save } from 'lucide-react';
 import { INPUT_CLASS, LABEL_CLASS } from '../ui/ModalShell';
-import { downloadCsv, downloadJson } from '../../utils/exportUtils';
-import { buildMemberExportRows, MEMBER_EXPORT_HEADERS } from './TeamDetailsView';
+import { downloadExcel, downloadMultiSheetExcel, downloadPdf } from '../../utils/exportUtils';
+import {
+  buildMemberExportRows,
+  MEMBER_EXPORT_HEADERS,
+  MEMBER_PDF_HEADERS,
+} from './TeamDetailsView';
 import {
   getTeamMemberDetails,
   type AnnouncementDoc,
@@ -60,121 +64,229 @@ export function ReportsSettingsView({
     }
   };
 
+  const teamExcelCols = [
+    { key: 'teamId', label: 'Team ID' },
+    { key: 'registrationId', label: 'Registration ID' },
+    { key: 'teamName', label: 'Team Name' },
+    { key: 'college', label: 'College' },
+    { key: 'track', label: 'Track' },
+    { key: 'registrationStatus', label: 'Registration Status' },
+    { key: 'checkedIn', label: 'Checked In' },
+    { key: 'checkedInAt', label: 'Checked In At' },
+    { key: 'memberCount', label: 'Members' },
+    { key: 'leaderName', label: 'Leader' },
+    { key: 'leaderEmail', label: 'Email' },
+    { key: 'leaderPhone', label: 'Phone' },
+    { key: 'assignedPitchSlotId', label: 'Pitch Slot' },
+  ] as const;
+
+  const teamPdfCols = [
+    { key: 'teamId', label: 'Team ID' },
+    { key: 'teamName', label: 'Team Name' },
+    { key: 'college', label: 'College' },
+    { key: 'track', label: 'Track' },
+    { key: 'registrationStatus', label: 'Status' },
+    { key: 'checkedIn', label: 'Checked In' },
+    { key: 'memberCount', label: 'Size' },
+    { key: 'leaderName', label: 'Leader' },
+    { key: 'leaderPhone', label: 'Phone' },
+  ] as const;
+
+  const couponCols = [
+    { key: 'couponCode', label: 'Coupon Code' },
+    { key: 'participantName', label: 'Participant' },
+    { key: 'teamId', label: 'Team ID' },
+    { key: 'teamName', label: 'Team Name' },
+    { key: 'dietType', label: 'Diet Type' },
+    { key: 'counterLocation', label: 'Counter' },
+    { key: 'status', label: 'Status' },
+    { key: 'redeemedAt', label: 'Redeemed At' },
+  ] as const;
+
+  const pitchingCols = [
+    { key: 'sequenceNumber', label: 'Sequence' },
+    { key: 'slotCode', label: 'Slot Code' },
+    { key: 'teamId', label: 'Team ID' },
+    { key: 'teamLabel', label: 'Team Name' },
+    { key: 'reportingTime', label: 'Reporting Time' },
+    { key: 'venue', label: 'Stage Venue' },
+    { key: 'status', label: 'Queue State' },
+  ] as const;
+
+  const agendaCols = [
+    { key: 'phaseNumber', label: 'Phase' },
+    { key: 'timeLabel', label: 'Time' },
+    { key: 'duration', label: 'Duration' },
+    { key: 'title', label: 'Session Title' },
+    { key: 'category', label: 'Category' },
+    { key: 'venue', label: 'Venue' },
+    { key: 'status', label: 'Status' },
+  ] as const;
+
+  const peopleCols = [
+    { key: 'directoryType', label: 'Directory' },
+    { key: 'code', label: 'Code' },
+    { key: 'name', label: 'Name' },
+    { key: 'roleTitle', label: 'Role / Designation' },
+    { key: 'department', label: 'Department' },
+    { key: 'phone', label: 'Phone' },
+    { key: 'email', label: 'Email' },
+    { key: 'linkedin', label: 'LinkedIn' },
+    { key: 'location', label: 'Location' },
+    { key: 'assignedTeamName', label: 'Assigned Team' },
+  ] as const;
+
+  const auditCols = [
+    { key: 'createdAtLabel', label: 'Timestamp' },
+    { key: 'actorName', label: 'Operator' },
+    { key: 'module', label: 'Module' },
+    { key: 'action', label: 'Action' },
+    { key: 'target', label: 'Target' },
+    { key: 'summary', label: 'Summary' },
+  ] as const;
+
+  const totalMembersCount = teams.reduce(
+    (s, t) => s + (getTeamMemberDetails(t).length || t.memberCount),
+    0,
+  );
+
   const reportPacks = [
     {
       title: 'Registration Area — All Team Members',
-      count: `${teams.reduce((s, t) => s + (getTeamMemberDetails(t).length || t.memberCount), 0)} participants`,
+      count: `${totalMembersCount} participants`,
       description: 'Every individual team member with USN, phone, email, department, college, ID verification, kit status, and check-in confirmation.',
-      onCsv: () =>
-        downloadCsv(
-          'ignite2-registration-all-team-members.csv',
+      onExcel: () =>
+        downloadExcel(
+          'ignite2-registration-all-team-members.xlsx',
+          'Team Members',
           [...MEMBER_EXPORT_HEADERS],
           buildMemberExportRows(teams),
         ),
-      onJson: () =>
-        downloadJson(
-          'ignite2-registration-all-team-members.json',
-          teams.map((t) => ({ ...t, memberDetails: getTeamMemberDetails(t) })),
+      onPdf: () =>
+        downloadPdf(
+          'ignite2-registration-all-team-members.pdf',
+          'Registration Area — All Team Members',
+          `${teams.length} teams · ${totalMembersCount} participants`,
+          [...MEMBER_PDF_HEADERS],
+          buildMemberExportRows(teams),
         ),
     },
     {
       title: 'Finalist Teams & Check-In Roster',
       count: `${teams.length} teams`,
       description: 'Complete team IDs, institutions, tracks, project titles, leaders, and check-in statuses.',
-      onCsv: () =>
-        downloadCsv(
-          'ignite2-teams-report.csv',
-          [
-            { key: 'teamId', label: 'Team ID' },
-            { key: 'registrationId', label: 'Registration ID' },
-            { key: 'teamName', label: 'Team Name' },
-            { key: 'college', label: 'College' },
-            { key: 'track', label: 'Track' },
-            { key: 'registrationStatus', label: 'Registration Status' },
-            { key: 'checkedIn', label: 'Checked In' },
-            { key: 'checkedInAt', label: 'Checked In At' },
-            { key: 'memberCount', label: 'Members' },
-            { key: 'leaderName', label: 'Leader' },
-            { key: 'leaderEmail', label: 'Email' },
-            { key: 'leaderPhone', label: 'Phone' },
-            { key: 'assignedPitchSlotId', label: 'Pitch Slot' },
-          ],
+      onExcel: () =>
+        downloadExcel(
+          'ignite2-teams-report.xlsx',
+          'Finalist Teams',
+          teamExcelCols,
           teams.map((t) => ({ ...t, checkedInAt: t.checkedInAt || '' })),
         ),
-      onJson: () => downloadJson('ignite2-teams-report.json', teams),
+      onPdf: () =>
+        downloadPdf(
+          'ignite2-teams-report.pdf',
+          'Finalist Teams & Check-In Roster',
+          `${teams.length} finalist teams · ${teams.filter((t) => t.checkedIn).length} checked in`,
+          teamPdfCols,
+          teams.map((t) => ({ ...t })),
+        ),
     },
     {
       title: 'Hospitality & Meal Coupon Ledger',
       count: `${foodCoupons.length} passes`,
       description: 'Individual meal coupon codes, dietary preferences, counter locations, and redemption timestamps.',
-      onCsv: () =>
-        downloadCsv(
-          'ignite2-coupons-report.csv',
-          [
-            { key: 'couponCode', label: 'Coupon Code' },
-            { key: 'participantName', label: 'Participant' },
-            { key: 'teamId', label: 'Team ID' },
-            { key: 'teamName', label: 'Team Name' },
-            { key: 'dietType', label: 'Diet Type' },
-            { key: 'counterLocation', label: 'Counter' },
-            { key: 'status', label: 'Status' },
-            { key: 'redeemedAt', label: 'Redeemed At' },
-          ],
+      onExcel: () =>
+        downloadExcel(
+          'ignite2-coupons-report.xlsx',
+          'Food Coupons',
+          couponCols,
           foodCoupons.map((c) => ({ ...c })),
         ),
-      onJson: () => downloadJson('ignite2-coupons-report.json', foodCoupons),
+      onPdf: () =>
+        downloadPdf(
+          'ignite2-coupons-report.pdf',
+          'Hospitality & Meal Coupon Ledger',
+          `${foodCoupons.length} passes · ${foodCoupons.filter((c) => c.status === 'Redeemed').length} redeemed`,
+          couponCols,
+          foodCoupons.map((c) => ({ ...c })),
+        ),
     },
     {
       title: 'Evaluation Pitching Queue & Agenda',
       count: `${pitchingSlots.length} slots · ${timeline.length} sessions`,
       description: 'Stage Alpha and Stage Beta evaluation sequence, reporting times, and 16-session offline schedule.',
-      onCsv: () =>
-        downloadCsv(
-          'ignite2-pitching-report.csv',
-          [
-            { key: 'sequenceNumber', label: 'Sequence' },
-            { key: 'slotCode', label: 'Slot Code' },
-            { key: 'teamId', label: 'Team ID' },
-            { key: 'teamLabel', label: 'Team Name' },
-            { key: 'reportingTime', label: 'Reporting Time' },
-            { key: 'venue', label: 'Stage Venue' },
-            { key: 'status', label: 'Queue State' },
-          ],
+      onExcel: () =>
+        downloadMultiSheetExcel('ignite2-pitching-and-agenda.xlsx', [
+          {
+            sheetName: 'Pitching Slots',
+            columns: [...pitchingCols],
+            rows: pitchingSlots.map((s) => ({ ...s })),
+          },
+          {
+            sheetName: 'Event Agenda',
+            columns: [...agendaCols],
+            rows: timeline.map((t) => ({ ...t })),
+          },
+        ]),
+      onPdf: () =>
+        downloadPdf(
+          'ignite2-pitching-report.pdf',
+          'Evaluation Pitching Queue',
+          `${pitchingSlots.length} stage slot(s) · Stage Alpha & Stage Beta`,
+          pitchingCols,
           pitchingSlots.map((s) => ({ ...s })),
         ),
-      onJson: () => downloadJson('ignite2-schedule-pitching.json', { timeline, pitchingSlots }),
     },
     {
-      title: 'Judges, Volunteers & Full Snapshot',
+      title: 'Full Portal Workbook & Audit Log',
       count: `${people.length} personnel · ${auditLogs.length} logs`,
-      description: 'Jury panel, assigned volunteers, organising crew contacts, and full admin backup.',
-      onCsv: () =>
-        downloadCsv(
-          'ignite2-audit-log.csv',
-          [
-            { key: 'createdAtLabel', label: 'Timestamp' },
-            { key: 'actorName', label: 'Operator' },
-            { key: 'module', label: 'Module' },
-            { key: 'action', label: 'Action' },
-            { key: 'target', label: 'Target' },
-            { key: 'summary', label: 'Summary' },
-          ],
+      description: 'Multi-sheet Excel workbook covering all IGNITE 2.0 tabs, plus formatted PDF of the portal audit log.',
+      onExcel: () =>
+        downloadMultiSheetExcel('ignite2-full-portal-workbook.xlsx', [
+          {
+            sheetName: 'Team Members',
+            columns: [...MEMBER_EXPORT_HEADERS],
+            rows: buildMemberExportRows(teams),
+          },
+          {
+            sheetName: 'Teams',
+            columns: [...teamExcelCols],
+            rows: teams.map((t) => ({ ...t, checkedInAt: t.checkedInAt || '' })),
+          },
+          {
+            sheetName: 'Food Coupons',
+            columns: [...couponCols],
+            rows: foodCoupons.map((c) => ({ ...c })),
+          },
+          {
+            sheetName: 'Pitching',
+            columns: [...pitchingCols],
+            rows: pitchingSlots.map((s) => ({ ...s })),
+          },
+          {
+            sheetName: 'Agenda',
+            columns: [...agendaCols],
+            rows: timeline.map((t) => ({ ...t })),
+          },
+          {
+            sheetName: 'Judges & Staff',
+            columns: [...peopleCols],
+            rows: people.map((p) => ({ ...p, linkedin: p.linkedin || '' })),
+          },
+          {
+            sheetName: 'Audit Log',
+            columns: [...auditCols],
+            rows: auditLogs.map((l) => ({ ...l })),
+          },
+        ]),
+      onPdf: () =>
+        downloadPdf(
+          'ignite2-audit-log.pdf',
+          'Admin Portal Audit Log',
+          `${auditLogs.length} recorded administrative action(s) · ${announcements.length} notices · ${helpDesk.length} help desk entries`,
+          auditCols,
           auditLogs.map((l) => ({ ...l })),
         ),
-      onJson: () =>
-        downloadJson('ignite2-full-portal-snapshot.json', {
-          exportedAt: new Date().toISOString(),
-          portalUrl: LIVE_PORTAL_URL,
-          eventConfig,
-          teams,
-          timeline,
-          pitchingSlots,
-          foodCoupons,
-          announcements,
-          people,
-          helpDesk,
-          auditLogs,
-        }),
     },
   ];
 
@@ -186,7 +298,7 @@ export function ReportsSettingsView({
             Reports &amp; Event Configuration
           </h2>
           <p className="mt-0.5 text-xs text-[#6B5E53] dark:text-[#A89B8E]">
-            Export operational CSV / JSON packs or update global IGNITE 2.0 metadata
+            Export operational Excel (.xlsx) or PDF reports or update global IGNITE 2.0 metadata
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -233,19 +345,19 @@ export function ReportsSettingsView({
             <div className="no-print mt-4 flex flex-wrap items-center gap-2.5 border-t border-[rgba(26,23,21,0.08)] pt-4 dark:border-[rgba(245,241,235,0.08)]">
               <button
                 type="button"
-                onClick={pack.onCsv}
+                onClick={pack.onExcel}
                 className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#231F1D] px-3.5 text-xs font-medium text-white transition-colors hover:bg-[#3A322E] whitespace-nowrap dark:bg-[#F5F1EB] dark:text-[#161311] dark:hover:bg-[#E5DDD3]"
               >
-                <Download className="h-3.5 w-3.5" />
-                <span>Download CSV</span>
+                <FileSpreadsheet className="h-3.5 w-3.5" />
+                <span>Download Excel</span>
               </button>
               <button
                 type="button"
-                onClick={pack.onJson}
+                onClick={pack.onPdf}
                 className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-[rgba(26,23,21,0.14)] px-3.5 text-xs font-medium text-[#1A1715] transition-colors hover:bg-[#F3EFEA] whitespace-nowrap dark:border-[rgba(245,241,235,0.14)] dark:text-[#F5F1EB] dark:hover:bg-[#27211D]"
               >
-                <FileJson className="h-3.5 w-3.5" />
-                <span>Export JSON</span>
+                <FileText className="h-3.5 w-3.5" />
+                <span>Download PDF</span>
               </button>
             </div>
           </div>

@@ -2,8 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Check,
   CheckCircle2,
-  Download,
-  FileJson,
+  FileSpreadsheet,
+  FileText,
   Plus,
   RotateCcw,
   Save,
@@ -13,7 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { INPUT_CLASS, LABEL_CLASS } from '../ui/ModalShell';
-import { downloadCsv, downloadJson } from '../../utils/exportUtils';
+import { downloadExcel, downloadPdf } from '../../utils/exportUtils';
 import {
   getTeamMemberDetails,
   type DirectoryPersonDoc,
@@ -176,6 +176,21 @@ export const MEMBER_EXPORT_HEADERS = [
   { key: 'assignedPitchSlotId', label: 'Pitch Slot' },
   { key: 'assignedVolunteerId', label: 'Assigned Volunteer' },
   { key: 'registrationNotes', label: 'Registration Notes' },
+] as const;
+
+export const MEMBER_PDF_HEADERS = [
+  { key: 'teamId', label: 'Team ID' },
+  { key: 'teamName', label: 'Team Name' },
+  { key: 'teamCheckIn', label: 'Check-In' },
+  { key: 'memberName', label: 'Member Name' },
+  { key: 'memberRole', label: 'Role' },
+  { key: 'usn', label: 'USN / ID' },
+  { key: 'phone', label: 'Phone' },
+  { key: 'email', label: 'Email' },
+  { key: 'department', label: 'Dept' },
+  { key: 'college', label: 'College' },
+  { key: 'memberIdVerified', label: 'ID OK' },
+  { key: 'kitIssued', label: 'Kit' },
 ] as const;
 
 export function TeamDetailsView({
@@ -426,35 +441,54 @@ export function TeamDetailsView({
     onSelectTeam(null);
   };
 
-  const handleExportAllMembersCsv = () => {
-    downloadCsv(
-      'ignite2-registration-all-team-members.csv',
-      [...MEMBER_EXPORT_HEADERS],
+  const handleExportAllMembersExcel = () => {
+    downloadExcel(
+      'ignite2-registration-all-team-members.xlsx',
+      'Team Members',
+      MEMBER_EXPORT_HEADERS,
       buildMemberExportRows(teams),
     );
   };
 
-  const handleExportAllMembersJson = () => {
-    downloadJson('ignite2-registration-roster.json', {
-      exportedAt: new Date().toISOString(),
-      totalTeams: teams.length,
-      checkedInTeams: checkedInCount,
-      totalParticipants: totalMembersCount,
-      teams: teams.map((t) => ({
-        ...t,
-        memberDetails: getTeamMemberDetails(t),
-      })),
-    });
+  const handleExportAllMembersPdf = () => {
+    downloadPdf(
+      'ignite2-registration-all-team-members.pdf',
+      'Registration Area — All Team Members',
+      `${checkedInCount} of ${teams.length} teams checked in · ${totalMembersCount} participants`,
+      MEMBER_PDF_HEADERS,
+      buildMemberExportRows(teams),
+    );
   };
 
-  const handleExportCurrentTeamCsv = () => {
+  const handleExportCurrentTeamExcel = () => {
     if (!activeTeam) return;
     const slug = (activeTeam.teamId || activeTeam.teamName || 'team')
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-');
-    downloadCsv(
-      `ignite2-${slug}-members.csv`,
-      [...MEMBER_EXPORT_HEADERS],
+    downloadExcel(
+      `ignite2-${slug}-members.xlsx`,
+      activeTeam.teamId || 'Team Roster',
+      MEMBER_EXPORT_HEADERS,
+      buildMemberExportRows([
+        {
+          ...activeTeam,
+          ...form,
+          memberDetails: memberRows.filter((m) => m.name.trim()),
+        },
+      ]),
+    );
+  };
+
+  const handleExportCurrentTeamPdf = () => {
+    if (!activeTeam) return;
+    const slug = (activeTeam.teamId || activeTeam.teamName || 'team')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-');
+    downloadPdf(
+      `ignite2-${slug}-members.pdf`,
+      `Team Registration — ${form.teamName || activeTeam.teamName}`,
+      `${form.teamId} · ${form.college} · ${form.checkedIn ? 'Check-In Confirmed' : 'Pending Check-In'}`,
+      MEMBER_PDF_HEADERS,
       buildMemberExportRows([
         {
           ...activeTeam,
@@ -491,19 +525,19 @@ export function TeamDetailsView({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={handleExportAllMembersCsv}
+            onClick={handleExportAllMembersExcel}
             className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[rgba(26,23,21,0.14)] bg-white px-3.5 text-xs font-medium text-[#1A1715] transition-colors hover:bg-[#F3EFEA] whitespace-nowrap dark:border-[rgba(245,241,235,0.14)] dark:bg-[#1E1A17] dark:text-[#F5F1EB] dark:hover:bg-[#27211D]"
           >
-            <Download className="h-4 w-4" />
-            <span>Export All Members CSV</span>
+            <FileSpreadsheet className="h-4 w-4" />
+            <span>Export Excel</span>
           </button>
           <button
             type="button"
-            onClick={handleExportAllMembersJson}
+            onClick={handleExportAllMembersPdf}
             className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[rgba(26,23,21,0.14)] bg-white px-3.5 text-xs font-medium text-[#1A1715] transition-colors hover:bg-[#F3EFEA] whitespace-nowrap dark:border-[rgba(245,241,235,0.14)] dark:bg-[#1E1A17] dark:text-[#F5F1EB] dark:hover:bg-[#27211D]"
           >
-            <FileJson className="h-4 w-4" />
-            <span>JSON</span>
+            <FileText className="h-4 w-4" />
+            <span>Export PDF</span>
           </button>
           <button
             type="button"
@@ -690,14 +724,24 @@ export function TeamDetailsView({
 
                   <div className="flex flex-wrap items-center gap-2">
                     {activeTeam && !creatingNew && (
-                      <button
-                        type="button"
-                        onClick={handleExportCurrentTeamCsv}
-                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[rgba(26,23,21,0.14)] px-3.5 text-xs font-medium text-[#1A1715] transition-colors hover:bg-[#F3EFEA] whitespace-nowrap dark:border-[rgba(245,241,235,0.14)] dark:text-[#F5F1EB] dark:hover:bg-[#27211D]"
-                      >
-                        <Download className="h-3.5 w-3.5" />
-                        <span>Export Team CSV</span>
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          onClick={handleExportCurrentTeamExcel}
+                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[rgba(26,23,21,0.14)] px-3 text-xs font-medium text-[#1A1715] transition-colors hover:bg-[#F3EFEA] whitespace-nowrap dark:border-[rgba(245,241,235,0.14)] dark:text-[#F5F1EB] dark:hover:bg-[#27211D]"
+                        >
+                          <FileSpreadsheet className="h-3.5 w-3.5" />
+                          <span>Excel</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleExportCurrentTeamPdf}
+                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[rgba(26,23,21,0.14)] px-3 text-xs font-medium text-[#1A1715] transition-colors hover:bg-[#F3EFEA] whitespace-nowrap dark:border-[rgba(245,241,235,0.14)] dark:text-[#F5F1EB] dark:hover:bg-[#27211D]"
+                        >
+                          <FileText className="h-3.5 w-3.5" />
+                          <span>PDF</span>
+                        </button>
+                      </>
                     )}
                     {!form.checkedIn ? (
                       <button
@@ -765,7 +809,7 @@ export function TeamDetailsView({
                       1. Team Member Registration Details
                     </h4>
                     <p className="mt-0.5 text-xs text-[#6B5E53] dark:text-[#A89B8E]">
-                      Enter every participant’s details for desk check-in and CSV export ({memberRows.filter((m) => m.name.trim()).length} / 8 members)
+                      Enter every participant’s details for desk check-in and Excel / PDF export ({memberRows.filter((m) => m.name.trim()).length} / 8 members)
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">

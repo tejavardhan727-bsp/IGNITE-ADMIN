@@ -1,7 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Check, Download, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
+import { Check, FileSpreadsheet, FileText, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
 import { INPUT_CLASS, LABEL_CLASS, ModalShell } from '../ui/ModalShell';
-import { downloadCsv } from '../../utils/exportUtils';
+import { downloadExcel, downloadPdf } from '../../utils/exportUtils';
 import type { TeamDoc } from '../../types/admin';
 
 interface TeamsViewProps {
@@ -167,23 +167,47 @@ export function TeamsView({
     e.target.value = '';
   };
 
-  const handleExport = () => {
-    downloadCsv(
-      'ignite2-finalist-teams.csv',
+  const teamExportColumns = [
+    { key: 'teamId', label: 'Team ID' },
+    { key: 'registrationId', label: 'Registration ID' },
+    { key: 'teamName', label: 'Team Name' },
+    { key: 'college', label: 'College' },
+    { key: 'track', label: 'Track' },
+    { key: 'registrationStatus', label: 'Status' },
+    { key: 'checkedIn', label: 'Checked In' },
+    { key: 'leaderName', label: 'Leader' },
+    { key: 'leaderPhone', label: 'Phone' },
+    { key: 'leaderEmail', label: 'Leader Email' },
+    { key: 'assignedPitchSlotId', label: 'Pitch Slot' },
+    { key: 'projectTitle', label: 'Project Title' },
+  ] as const;
+
+  const handleExportExcel = () => {
+    downloadExcel(
+      'ignite2-finalist-teams.xlsx',
+      'Finalist Teams',
+      teamExportColumns,
+      filtered.map((t) => ({ ...t, checkedIn: t.checkedIn ? 'Yes' : 'No' })),
+    );
+  };
+
+  const handleExportPdf = () => {
+    downloadPdf(
+      'ignite2-finalist-teams.pdf',
+      'Finalist Teams Roster',
+      `${filtered.length} teams · ${filtered.filter((t) => t.checkedIn).length} checked in`,
       [
         { key: 'teamId', label: 'Team ID' },
-        { key: 'registrationId', label: 'Registration ID' },
         { key: 'teamName', label: 'Team Name' },
         { key: 'college', label: 'College' },
         { key: 'track', label: 'Track' },
-        { key: 'registrationStatus', label: 'Status' },
-        { key: 'checkedIn', label: 'Checked In' },
         { key: 'leaderName', label: 'Leader' },
-        { key: 'leaderEmail', label: 'Leader Email' },
-        { key: 'assignedPitchSlotId', label: 'Pitch Slot' },
-        { key: 'projectTitle', label: 'Project Title' },
+        { key: 'leaderPhone', label: 'Phone' },
+        { key: 'memberCount', label: 'Members' },
+        { key: 'checkedIn', label: 'Checked In' },
+        { key: 'assignedPitchSlotId', label: 'Slot' },
       ],
-      filtered.map((t) => ({ ...t })),
+      filtered.map((t) => ({ ...t, checkedIn: t.checkedIn ? 'Yes' : 'Pending' })),
     );
   };
 
@@ -198,18 +222,18 @@ export function TeamsView({
             Finalist Teams
           </h2>
           <p className="mt-1 text-xs text-[#6B5E53] dark:text-[#A89B8E]">
-            {teams.length} teams · {teams.filter((t) => t.checkedIn).length} checked in · Ready for CSV participant upload
+            {teams.length} teams · {teams.filter((t) => t.checkedIn).length} checked in · Export roster as Excel or PDF
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => csvInputRef.current?.click()}
             className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[rgba(26,23,21,0.14)] bg-white px-3.5 text-xs font-medium text-[#1A1715] transition-colors hover:bg-[#F3EFEA] whitespace-nowrap dark:border-[rgba(245,241,235,0.14)] dark:bg-[#1E1A17] dark:text-[#F5F1EB]"
           >
             <Upload className="h-3.5 w-3.5" />
-            <span>Import CSV</span>
+            <span>Import</span>
           </button>
           <input
             ref={csvInputRef}
@@ -220,11 +244,19 @@ export function TeamsView({
           />
           <button
             type="button"
-            onClick={handleExport}
+            onClick={handleExportExcel}
             className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[rgba(26,23,21,0.14)] bg-white px-3.5 text-xs font-medium text-[#1A1715] transition-colors hover:bg-[#F3EFEA] whitespace-nowrap dark:border-[rgba(245,241,235,0.14)] dark:bg-[#1E1A17] dark:text-[#F5F1EB]"
           >
-            <Download className="h-3.5 w-3.5" />
-            <span>Export CSV</span>
+            <FileSpreadsheet className="h-3.5 w-3.5" />
+            <span>Export Excel</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleExportPdf}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[rgba(26,23,21,0.14)] bg-white px-3.5 text-xs font-medium text-[#1A1715] transition-colors hover:bg-[#F3EFEA] whitespace-nowrap dark:border-[rgba(245,241,235,0.14)] dark:bg-[#1E1A17] dark:text-[#F5F1EB]"
+          >
+            <FileText className="h-3.5 w-3.5" />
+            <span>Export PDF</span>
           </button>
           <button
             type="button"

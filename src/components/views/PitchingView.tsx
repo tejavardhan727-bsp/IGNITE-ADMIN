@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { Download, Pencil, Plus, Trash2 } from 'lucide-react';
+import { FileSpreadsheet, FileText, Pencil, Plus, Trash2 } from 'lucide-react';
 import { INPUT_CLASS, LABEL_CLASS, ModalShell } from '../ui/ModalShell';
-import { downloadCsv } from '../../utils/exportUtils';
+import { downloadExcel, downloadPdf } from '../../utils/exportUtils';
 import type { PitchingSlotDoc } from '../../types/admin';
 
 interface PitchingViewProps {
@@ -73,19 +73,32 @@ export function PitchingView({
     }
   };
 
-  const handleExport = () => {
-    downloadCsv(
-      'ignite2-pitching-queue.csv',
-      [
-        { key: 'sequenceNumber', label: 'Seq' },
-        { key: 'slotCode', label: 'Slot Code' },
-        { key: 'teamId', label: 'Team ID' },
-        { key: 'teamLabel', label: 'Team' },
-        { key: 'reportingTime', label: 'Reporting Time' },
-        { key: 'venue', label: 'Stage Venue' },
-        { key: 'stageWing', label: 'Holding Wing' },
-        { key: 'status', label: 'Status' },
-      ],
+  const pitchColumns = [
+    { key: 'sequenceNumber', label: 'Seq' },
+    { key: 'slotCode', label: 'Slot Code' },
+    { key: 'teamId', label: 'Team ID' },
+    { key: 'teamLabel', label: 'Team' },
+    { key: 'reportingTime', label: 'Reporting Time' },
+    { key: 'venue', label: 'Stage Venue' },
+    { key: 'stageWing', label: 'Holding Wing' },
+    { key: 'status', label: 'Status' },
+  ] as const;
+
+  const handleExportExcel = () => {
+    downloadExcel(
+      'ignite2-pitching-queue.xlsx',
+      'Pitching Queue',
+      pitchColumns,
+      filtered.map((s) => ({ ...s })),
+    );
+  };
+
+  const handleExportPdf = () => {
+    downloadPdf(
+      'ignite2-pitching-queue.pdf',
+      'Final Evaluation Pitching Queue',
+      `${filtered.length} scheduled slots · 3:30 – 5:30 PM`,
+      pitchColumns,
       filtered.map((s) => ({ ...s })),
     );
   };
@@ -105,14 +118,22 @@ export function PitchingView({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={handleExport}
+            onClick={handleExportExcel}
             className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[rgba(26,23,21,0.14)] bg-white px-3.5 text-xs font-medium text-[#1A1715] hover:bg-[#F3EFEA] whitespace-nowrap dark:border-[rgba(245,241,235,0.14)] dark:bg-[#1E1A17] dark:text-[#F5F1EB]"
           >
-            <Download className="h-3.5 w-3.5" />
-            <span>Export CSV</span>
+            <FileSpreadsheet className="h-3.5 w-3.5" />
+            <span>Export Excel</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleExportPdf}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[rgba(26,23,21,0.14)] bg-white px-3.5 text-xs font-medium text-[#1A1715] hover:bg-[#F3EFEA] whitespace-nowrap dark:border-[rgba(245,241,235,0.14)] dark:bg-[#1E1A17] dark:text-[#F5F1EB]"
+          >
+            <FileText className="h-3.5 w-3.5" />
+            <span>Export PDF</span>
           </button>
           <button
             type="button"
