@@ -31,6 +31,34 @@ const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
 const ADMIN_TOKEN_KEY = 'ignite_admin_access_token';
 const ADMIN_MODULES = ['timeline','pitchingSlots','foodCoupons','announcements','people','helpDesk','eventConfig'] as const;
 
+async function getValidAdminToken(): Promise<string | null> {
+  let access = window.localStorage.getItem(ADMIN_TOKEN_KEY);
+  const refreshToken = window.localStorage.getItem('ignite_admin_refresh_token');
+  if (!access) return null;
+  try {
+    const payload = JSON.parse(atob(access.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    if (payload.exp && payload.exp * 1000 > Date.now() + 60_000) return access;
+  } catch {
+    // Refresh malformed or expired tokens below.
+  }
+  if (!refreshToken) return access;
+  const response = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
+    method: 'POST',
+    headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ refresh_token: refreshToken }),
+  });
+  if (!response.ok) {
+    window.localStorage.removeItem(ADMIN_TOKEN_KEY);
+    window.localStorage.removeItem('ignite_admin_refresh_token');
+    return null;
+  }
+  const session = await response.json();
+  access = session.access_token;
+  window.localStorage.setItem(ADMIN_TOKEN_KEY, session.access_token);
+  if (session.refresh_token) window.localStorage.setItem('ignite_admin_refresh_token', session.refresh_token);
+  return access;
+}
+
 function adminHeaders(token: string) {
   return { apikey: SUPABASE_KEY, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
 }
@@ -309,14 +337,15 @@ export function useAdminData() {
 
   // Load the shared operational workspace from Supabase after admin authentication.
   useEffect(() => {
-    const token = window.localStorage.getItem(ADMIN_TOKEN_KEY);
-    if (!token || !SUPABASE_URL || !SUPABASE_KEY) {
-      setRecordsLoaded(Boolean(token));
+    if (!SUPABASE_URL || !SUPABASE_KEY) {
+      setRecordsLoaded(false);
       return;
     }
     let cancelled = false;
     const loadRecords = async () => {
       try {
+        const token = await getValidAdminToken();
+        if (!token) { setRecordsLoaded(false); return; }
         const response = await fetch(`${SUPABASE_URL}/rest/v1/admin_records?select=module,record_key,payload&module=neq.auditLogs`, {
           headers: adminHeaders(token),
         });
@@ -351,10 +380,11 @@ export function useAdminData() {
 
   // Persist all admin-managed modules to the shared database (not just this browser).
   useEffect(() => {
-    const token = window.localStorage.getItem(ADMIN_TOKEN_KEY);
-    if (!token || !recordsLoaded) return;
+    if (!recordsLoaded) return;
     let cancelled = false;
     const persist = async () => {
+      const token = await getValidAdminToken();
+      if (!token) return;
       setSyncing(true);
       try {
         await syncAdminRecords(state, token);
