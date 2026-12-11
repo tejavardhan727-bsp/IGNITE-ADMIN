@@ -152,6 +152,50 @@ async function updateFinalistTeamCheckIn(team: TeamDoc, checkedIn: boolean, stat
   if (!rows.length) throw new Error('No finalist team was updated.');
 }
 
+async function readRestError(response: Response): Promise<string> {
+  const body = await response.text();
+  if (!body) return `HTTP ${response.status}`;
+  try {
+    const parsed = JSON.parse(body);
+    return parsed.message || parsed.details || parsed.hint || body;
+  } catch {
+    return body;
+  }
+}
+
+async function saveAdminRecord(
+  module: string,
+  recordKey: string,
+  payload: unknown,
+  token: string,
+  isUpdate: boolean,
+): Promise<void> {
+  const base = `${SUPABASE_URL}/rest/v1/admin_records`;
+  const query = new URLSearchParams({
+    select: 'id,record_key',
+    module: `eq.${module}`,
+    record_key: `eq.${recordKey}`,
+  });
+  const response = isUpdate
+    ? await fetch(`${base}?${query.toString()}`, {
+        method: 'PATCH',
+        headers: { ...adminHeaders(token), Prefer: 'return=representation' },
+        body: JSON.stringify({ payload, updated_at: new Date().toISOString() }),
+      })
+    : await fetch(base, {
+        method: 'POST',
+        headers: { ...adminHeaders(token), Prefer: 'return=representation' },
+        body: JSON.stringify({ module, record_key: recordKey, payload }),
+      });
+  if (!response.ok) {
+    throw new Error(`Supabase could not ${isUpdate ? 'update' : 'create'} ${module} record: ${await readRestError(response)}`);
+  }
+  const rows = await response.json();
+  if (!Array.isArray(rows) || rows.length === 0) {
+    throw new Error(`Supabase accepted the request but returned no saved ${module} record. Check the admin account's row permissions.`);
+  }
+}
+
 async function syncAdminRecords(state: LocalPortalState, token: string) {
   const modules: Array<{ module: string; items: Array<{ key: string; payload: unknown }> }> = [
     { module: 'timeline', items: [...state.timeline.map((item) => ({ key: item.id, payload: item })), { key: '__module_state__', payload: { __initialized: true } }] },
@@ -162,28 +206,33 @@ async function syncAdminRecords(state: LocalPortalState, token: string) {
     { module: 'helpDesk', items: [...state.helpDesk.map((item) => ({ key: item.id, payload: item })), { key: '__module_state__', payload: { __initialized: true } }] },
     { module: 'eventConfig', items: [{ key: 'global', payload: state.eventConfig }] },
   ];
+  const base = `${SUPABASE_URL}/rest/v1/admin_records`;
   for (const entry of modules) {
-    const base = `${SUPABASE_URL}/rest/v1/admin_records`;
-    const existingResponse = await fetch(`${base}?select=record_key&module=eq.${entry.module}`, { headers: adminHeaders(token) });
-    if (!existingResponse.ok) throw new Error(`Could not read ${entry.module} (${existingResponse.status}).`);
-    const existing: Array<{ record_key: string }> = await existingResponse.json();
-    const keep = new Set(entry.items.map((item) => item.key));
-    const upsertRows = entry.items.map((item) => ({ module: entry.module, record_key: item.key, payload: item.payload }));
-    if (upsertRows.length) {
-      const saveResponse = await fetch(`${base}?on_conflict=module,record_key`, {
-        method: 'POST',
-        headers: { ...adminHeaders(token), Prefer: 'resolution=merge-duplicates,return=minimal' },
-        body: JSON.stringify(upsertRows),
-      });
-      if (!saveResponse.ok) throw new Error(`Could not save ${entry.module} (${saveResponse.status}).`);
+    const existingResponse = await fetch(
+      `${base}?${new URLSearchParams({ select: 'record_key', module: `eq.${entry.module}` }).toString()}`,
+      { headers: adminHeaders(token) },
+    );
+    if (!existingResponse.ok) {
+      throw new Error(`Could not read ${entry.module}: ${await readRestError(existingResponse)}`);
     }
+    const existing: Array<{ record_key: string }> = await existingResponse.json();
+    const existingKeys = new Set(existing.map((row) => row.record_key));
+    const keep = new Set(entry.items.map((item) => item.key));
+
+    for (const item of entry.items) {
+      await saveAdminRecord(entry.module, item.key, item.payload, token, existingKeys.has(item.key));
+    }
+
     const stale = existing.filter((row) => !keep.has(row.record_key));
     for (const row of stale) {
-      const removeUrl = new URL(base);
-      removeUrl.searchParams.set('module', `eq.${entry.module}`);
-      removeUrl.searchParams.set('record_key', `eq.${row.record_key}`);
-      const removeResponse = await fetch(removeUrl.toString(), { method: 'DELETE', headers: adminHeaders(token) });
-      if (!removeResponse.ok) throw new Error(`Could not remove deleted ${entry.module} record (${removeResponse.status}).`);
+      const removeQuery = new URLSearchParams({ module: `eq.${entry.module}`, record_key: `eq.${row.record_key}` });
+      const removeResponse = await fetch(`${base}?${removeQuery.toString()}`, {
+        method: 'DELETE',
+        headers: { ...adminHeaders(token), Prefer: 'return=representation' },
+      });
+      if (!removeResponse.ok) {
+        throw new Error(`Could not remove deleted ${entry.module} record: ${await readRestError(removeResponse)}`);
+      }
     }
   }
 }
@@ -1031,6 +1080,10 @@ export function useAdminData() {
         notes: truncateStr(person.notes || '', 600),
       };
 
+      const token = await getValidAdminToken();
+      if (!token) throw new Error('Your admin session has expired. Sign in again before saving.');
+      await saveAdminRecord('people', id, sanitized, token, Boolean(existingId));
+
       setState((prev) => {
         const exists = prev.people.some((p) => p.id === id);
         const people = exists
@@ -1049,25 +1102,31 @@ export function useAdminData() {
           ),
         };
       });
-      notify(`${existingId ? 'Updated' : 'Added'} ${sanitized.name}.`);
+      notify(`${existingId ? 'Updated' : 'Added'} ${sanitized.name} in the shared database.`);
     },
     [notify],
   );
 
   const deletePerson = useCallback(
     async (person: DirectoryPersonDoc) => {
+      const token = await getValidAdminToken();
+      if (!token) throw new Error('Your admin session has expired. Sign in again before deleting.');
+      const query = new URLSearchParams({ module: 'eq.people', record_key: `eq.${person.id}` });
+      const response = await fetch(`${SUPABASE_URL}/rest/v1/admin_records?${query.toString()}`, {
+        method: 'DELETE',
+        headers: { ...adminHeaders(token), Prefer: 'return=representation' },
+      });
+      if (!response.ok) throw new Error(`Could not delete volunteer: ${await readRestError(response)}`);
+      const deleted = await response.json();
+      if (!Array.isArray(deleted) || deleted.length === 0) {
+        throw new Error('No volunteer record was deleted. Check that this volunteer exists and your admin session is valid.');
+      }
       setState((prev) => ({
         ...prev,
         people: prev.people.filter((p) => p.id !== person.id),
-        auditLogs: appendAudit(
-          prev.auditLogs,
-          'People',
-          'Delete',
-          person.name,
-          `Removed ${person.directoryType}.`,
-        ),
+        auditLogs: appendAudit(prev.auditLogs, 'People', 'Delete', person.name, `Removed ${person.directoryType}.`),
       }));
-      notify(`Removed ${person.name}.`);
+      notify(`Removed ${person.name} from the shared database.`);
     },
     [notify],
   );
