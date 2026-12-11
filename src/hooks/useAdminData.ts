@@ -29,7 +29,6 @@ const ADMIN_ACTOR_NAME = 'IGNITE 2.0 Admin';
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string;
 const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
 const ADMIN_TOKEN_KEY = 'ignite_admin_access_token';
-const ADMIN_MODULES = ['timeline','pitchingSlots','foodCoupons','announcements','people','helpDesk','eventConfig'] as const;
 
 async function getValidAdminToken(): Promise<string | null> {
   let access = window.localStorage.getItem(ADMIN_TOKEN_KEY);
@@ -154,12 +153,12 @@ async function updateFinalistTeamCheckIn(team: TeamDoc, checkedIn: boolean, stat
 
 async function syncAdminRecords(state: LocalPortalState, token: string) {
   const modules: Array<{ module: string; items: Array<{ key: string; payload: unknown }> }> = [
-    { module: 'timeline', items: state.timeline.map((item) => ({ key: item.id, payload: item })) },
-    { module: 'pitchingSlots', items: state.pitchingSlots.map((item) => ({ key: item.id, payload: item })) },
-    { module: 'foodCoupons', items: state.foodCoupons.map((item) => ({ key: item.id, payload: item })) },
-    { module: 'announcements', items: state.announcements.map((item) => ({ key: item.id, payload: item })) },
-    { module: 'people', items: state.people.map((item) => ({ key: item.id, payload: item })) },
-    { module: 'helpDesk', items: state.helpDesk.map((item) => ({ key: item.id, payload: item })) },
+    { module: 'timeline', items: [...state.timeline.map((item) => ({ key: item.id, payload: item })), { key: '__module_state__', payload: { __initialized: true } }] },
+    { module: 'pitchingSlots', items: [...state.pitchingSlots.map((item) => ({ key: item.id, payload: item })), { key: '__module_state__', payload: { __initialized: true } }] },
+    { module: 'foodCoupons', items: [...state.foodCoupons.map((item) => ({ key: item.id, payload: item })), { key: '__module_state__', payload: { __initialized: true } }] },
+    { module: 'announcements', items: [...state.announcements.map((item) => ({ key: item.id, payload: item })), { key: '__module_state__', payload: { __initialized: true } }] },
+    { module: 'people', items: [...state.people.map((item) => ({ key: item.id, payload: item })), { key: '__module_state__', payload: { __initialized: true } }] },
+    { module: 'helpDesk', items: [...state.helpDesk.map((item) => ({ key: item.id, payload: item })), { key: '__module_state__', payload: { __initialized: true } }] },
     { module: 'eventConfig', items: [{ key: 'global', payload: state.eventConfig }] },
   ];
   for (const entry of modules) {
@@ -383,20 +382,23 @@ export function useAdminData() {
         if (!response.ok) throw new Error(`Admin records could not be loaded (${response.status}).`);
         const rows: Array<{ module: string; record_key: string; payload: any }> = await response.json();
         const grouped = new Map<string, any[]>();
+        const initialized = new Set<string>();
         rows.forEach((row) => {
+          if (row.payload?.__initialized) { initialized.add(row.module); return; }
           const list = grouped.get(row.module) ?? [];
           list.push(row.payload);
           grouped.set(row.module, list);
+          initialized.add(row.module);
         });
         if (cancelled) return;
         setState((prev) => ({
           ...prev,
-          timeline: grouped.get('timeline')?.length ? grouped.get('timeline') as TimelineDoc[] : prev.timeline,
-          pitchingSlots: grouped.get('pitchingSlots')?.length ? grouped.get('pitchingSlots') as PitchingSlotDoc[] : prev.pitchingSlots,
-          foodCoupons: grouped.get('foodCoupons')?.length ? grouped.get('foodCoupons') as FoodCouponDoc[] : prev.foodCoupons,
-          announcements: grouped.get('announcements')?.length ? grouped.get('announcements') as AnnouncementDoc[] : prev.announcements,
-          people: grouped.get('people')?.length ? grouped.get('people') as DirectoryPersonDoc[] : prev.people,
-          helpDesk: grouped.get('helpDesk')?.length ? grouped.get('helpDesk') as HelpDeskDoc[] : prev.helpDesk,
+          timeline: initialized.has('timeline') ? (grouped.get('timeline') || []) as TimelineDoc[] : prev.timeline,
+          pitchingSlots: initialized.has('pitchingSlots') ? (grouped.get('pitchingSlots') || []) as PitchingSlotDoc[] : prev.pitchingSlots,
+          foodCoupons: initialized.has('foodCoupons') ? (grouped.get('foodCoupons') || []) as FoodCouponDoc[] : prev.foodCoupons,
+          announcements: initialized.has('announcements') ? (grouped.get('announcements') || []) as AnnouncementDoc[] : prev.announcements,
+          people: initialized.has('people') ? (grouped.get('people') || []) as DirectoryPersonDoc[] : prev.people,
+          helpDesk: initialized.has('helpDesk') ? (grouped.get('helpDesk') || []) as HelpDeskDoc[] : prev.helpDesk,
           eventConfig: grouped.get('eventConfig')?.[0] ? { ...DEFAULT_EVENT_CONFIG, ...grouped.get('eventConfig')?.[0] } : prev.eventConfig,
         }));
       } catch (error) {
