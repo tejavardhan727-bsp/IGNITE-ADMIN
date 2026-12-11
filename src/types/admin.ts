@@ -117,6 +117,7 @@ export interface DirectoryPersonDoc {
   college: string;
   phone: string;
   email: string;
+  linkedin?: string;
   location: string;
   assignedTeamId: string;
   assignedTeamName: string;
