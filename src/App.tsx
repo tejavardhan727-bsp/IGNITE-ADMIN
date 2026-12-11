@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import {
   CalendarClock,
+  CheckCircle2,
   ClipboardCheck,
   ExternalLink,
   FileBarChart,
   HelpCircle,
+  LogOut,
   Megaphone,
   Menu,
   Mic2,
@@ -29,6 +31,7 @@ import { AnnouncementsView } from './components/views/AnnouncementsView';
 import { PeopleView } from './components/views/PeopleView';
 import { HelpDeskView } from './components/views/HelpDeskView';
 import { ReportsSettingsView } from './components/views/ReportsSettingsView';
+import { LogoutView } from './components/views/LogoutView';
 import type { NavSection } from './types/admin';
 
 interface NavGroup {
@@ -62,7 +65,10 @@ const NAV_GROUPS: NavGroup[] = [
   },
   {
     label: 'Export & Config',
-    items: [{ id: 'reports', label: 'Reports & Settings', icon: FileBarChart }],
+    items: [
+      { id: 'reports', label: 'Reports & Settings', icon: FileBarChart },
+      { id: 'logout', label: 'Log Out', icon: LogOut },
+    ],
   },
 ];
 
@@ -77,6 +83,7 @@ const SECTION_LABELS: Record<NavSection, string> = {
   people: 'Judges & Staff',
   helpdesk: 'Help Desk & FAQs',
   reports: 'Reports & Settings',
+  logout: 'Log Out',
 };
 
 const MORE_SECTIONS = new Set<NavSection>([
@@ -86,12 +93,15 @@ const MORE_SECTIONS = new Set<NavSection>([
   'people',
   'helpdesk',
   'reports',
+  'logout',
 ]);
 
 export default function App() {
   const { theme, toggleTheme } = useTheme();
   const data = useAdminData();
   const [authenticated, setAuthenticated] = useState(() => Boolean(window.localStorage.getItem('ignite_admin_access_token')));
+  const [signedOutScreen, setSignedOutScreen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const [loginEmail, setLoginEmail] = useState('tejavardhan017@gmail.com');
   const [loginPassword, setLoginPassword] = useState('');
   const [loginError, setLoginError] = useState('');
@@ -127,10 +137,14 @@ export default function App() {
   };
 
   const [activeSection, setActiveSection] = useState<NavSection>('timeline');
+  const [previousSection, setPreviousSection] = useState<NavSection>('timeline');
   const [selectedTeamId, setSelectedTeamId] = useState<string | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const navigate = (section: NavSection) => {
+    if (section === 'logout' && activeSection !== 'logout') {
+      setPreviousSection(activeSection);
+    }
     setActiveSection(section);
     setMobileOpen(false);
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
@@ -141,6 +155,72 @@ export default function App() {
     navigate('registration');
   };
 
+  const handleAdminLogout = async (clearLocalCache: boolean) => {
+    setLoggingOut(true);
+    try {
+      const token = window.localStorage.getItem('ignite_admin_access_token');
+      const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+      const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+      if (token && supabaseUrl && supabaseKey) {
+        await fetch(`${supabaseUrl}/auth/v1/logout`, {
+          method: 'POST',
+          headers: {
+            apikey: supabaseKey,
+            Authorization: `Bearer ${token}`,
+          },
+        }).catch(() => {});
+      }
+      window.localStorage.removeItem('ignite_admin_access_token');
+      window.localStorage.removeItem('ignite_admin_refresh_token');
+      if (clearLocalCache) {
+        window.localStorage.removeItem('ignite2_admin_portal_v1');
+      }
+      setLoginPassword('');
+      setLoginError('');
+      setActiveSection('timeline');
+      setAuthenticated(false);
+      setSignedOutScreen(true);
+    } finally {
+      setLoggingOut(false);
+    }
+  };
+
+  if (!authenticated && signedOutScreen) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#FAF8F5] px-5 py-10 text-[#1A1715] dark:bg-[#12100E] dark:text-[#F5F1EB]">
+        <div className="w-full max-w-md rounded-2xl border border-[rgba(26,23,21,0.1)] bg-white p-7 text-center sm:p-9 dark:border-[rgba(245,241,235,0.1)] dark:bg-[#1E1A17]">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-[#F3EFEA] text-[#3B6249] dark:bg-[#27211D] dark:text-[#6FA684]">
+            <CheckCircle2 className="h-6 w-6" />
+          </div>
+          <p className="mt-5 text-xs font-semibold tracking-[0.2em] text-[#7C5A43] dark:text-[#C49A7B]">
+            IGNITE 2.0 ADMIN
+          </p>
+          <h1 className="mt-2 font-display text-2xl font-semibold tracking-tight">
+            You are signed out
+          </h1>
+          <p className="mt-2 text-sm leading-relaxed text-[#6B5E53] dark:text-[#A89B8E]">
+            Your administrator session has been safely closed on this browser. You can sign back in whenever you need to manage the event.
+          </p>
+          <button
+            type="button"
+            onClick={() => setSignedOutScreen(false)}
+            className="mt-6 inline-flex min-h-[44px] w-full items-center justify-center rounded-xl bg-[#231F1D] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#3A322E] dark:bg-[#F5F1EB] dark:text-[#161311] dark:hover:bg-[#E5DDD3]"
+          >
+            Return to Admin Sign In
+          </button>
+          <a
+            href="https://pesceignite2finale.vercel.app/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-4 inline-flex items-center justify-center gap-1.5 text-xs font-medium text-[#7C5A43] hover:text-[#1A1715] dark:text-[#C49A7B] dark:hover:text-[#F5F1EB]"
+          >
+            <span>Open Finalist Portal</span>
+            <ExternalLink className="h-3.5 w-3.5" />
+          </a>
+        </div>
+      </div>
+    );
+  }
 
   if (!authenticated) {
     return (
@@ -294,6 +374,19 @@ export default function App() {
               {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
               <span className="hidden sm:inline">{theme === 'dark' ? 'Light' : 'Dark'}</span>
             </button>
+            <button
+              type="button"
+              onClick={() => navigate('logout')}
+              aria-label="Open log out page"
+              className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors whitespace-nowrap ${
+                activeSection === 'logout'
+                  ? 'border-[#A62626] bg-[#A62626] text-white dark:border-[#C94A4A] dark:bg-[#C94A4A]'
+                  : 'border-[rgba(26,23,21,0.12)] bg-white text-[#A62626] hover:bg-[#A62626]/10 dark:border-[rgba(245,241,235,0.12)] dark:bg-[#1E1A17] dark:text-[#C94A4A] dark:hover:bg-[#C94A4A]/15'
+              }`}
+            >
+              <LogOut className="h-4 w-4" />
+              <span className="hidden sm:inline">Log Out</span>
+            </button>
           </div>
         </header>
 
@@ -401,6 +494,20 @@ export default function App() {
               helpDesk={data.helpDesk}
               auditLogs={data.auditLogs}
               onSaveConfig={data.saveEventConfig}
+            />
+          )}
+
+          {activeSection === 'logout' && (
+            <LogoutView
+              adminEmail={loginEmail || 'tejavardhan017@gmail.com'}
+              eventConfig={data.eventConfig}
+              checkedInTeams={data.teams.filter((t) => t.checkedIn).length}
+              totalTeams={data.teams.length}
+              redeemedCoupons={data.foodCoupons.filter((c) => c.status === 'Redeemed').length}
+              totalCoupons={data.foodCoupons.length}
+              loggingOut={loggingOut}
+              onConfirmLogout={handleAdminLogout}
+              onCancel={() => navigate(previousSection === 'logout' ? 'timeline' : previousSection)}
             />
           )}
         </main>

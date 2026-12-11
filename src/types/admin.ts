@@ -8,7 +8,8 @@ export type NavSection =
   | 'announcements'
   | 'people'
   | 'helpdesk'
-  | 'reports';
+  | 'reports'
+  | 'logout';
 
 export interface TeamMemberDetail {
   name: string;
