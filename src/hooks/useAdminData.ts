@@ -129,6 +129,7 @@ function appendAudit(
 export function useAdminData() {
   const [state, setState] = useState<LocalPortalState>(() => readStoredState());
   const [syncing, setSyncing] = useState(false);
+  const [dataLoading, setDataLoading] = useState(true);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const notify = useCallback((msg: string) => {
@@ -137,6 +138,69 @@ export function useAdminData() {
       setToastMessage((curr) => (curr === msg ? null : curr));
     }, 3200);
   }, []);
+
+  // Load the authoritative finalist teams and participant roster from Supabase.
+  // The public read policies intentionally allow the participation portal and admin
+  // portal to show the same approved finalist data.
+  useEffect(() => {
+    let cancelled = false;
+    const loadFinalists = async () => {
+      const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+      const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+      if (!supabaseUrl || !supabaseKey) {
+        setDataLoading(false);
+        notify('Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.');
+        return;
+      }
+      try {
+        const headers = { apikey: supabaseKey, Authorization: `Bearer ${supabaseKey}` };
+        const [teamsResponse, membersResponse] = await Promise.all([
+          fetch(`${supabaseUrl}/rest/v1/finalist_teams?select=*&order=display_order.asc`, { headers }),
+          fetch(`${supabaseUrl}/rest/v1/finalist_members?select=*&order=display_order.asc`, { headers }),
+        ]);
+        if (!teamsResponse.ok) throw new Error(`Teams query failed (${teamsResponse.status}).`);
+        if (!membersResponse.ok) throw new Error(`Participants query failed (${membersResponse.status}).`);
+        const teamRows = await teamsResponse.json();
+        const memberRows = await membersResponse.json();
+        const mapped: TeamDoc[] = teamRows.map((row: any) => {
+          const members = memberRows
+            .filter((member: any) => member.team_id === row.id)
+            .sort((a: any, b: any) => (a.display_order ?? 0) - (b.display_order ?? 0));
+          const leader = members.find((member: any) => /lead/i.test(member.member_role || '')) || members[0];
+          return {
+            id: row.id,
+            teamId: row.registration_id || row.team_slug || `TEAM-${row.display_order}`,
+            registrationId: row.registration_id || '',
+            teamName: row.team_name || '',
+            college: row.college_name || '',
+            department: row.department || '',
+            track: row.track || '',
+            registrationStatus: row.registration_status || 'Confirmed Finalist',
+            checkedIn: Boolean(row.checked_in),
+            projectTitle: row.project_title || '',
+            projectAbstract: row.project_summary || '',
+            memberCount: members.length,
+            leaderName: leader?.member_name || '',
+            leaderEmail: row.leader_email || '',
+            leaderPhone: row.leader_phone || '',
+            memberNames: members.map((member: any) => member.member_name).filter(Boolean),
+            assignedPitchSlotId: row.assigned_pitch_slot_id || '',
+            assignedVolunteerId: row.assigned_volunteer_id || '',
+          };
+        });
+        if (!cancelled) {
+          setState((prev) => ({ ...prev, teams: mapped }));
+          notify(`Loaded ${mapped.length} finalist teams and ${memberRows.length} participants from Supabase.`);
+        }
+      } catch (error) {
+        if (!cancelled) notify(error instanceof Error ? error.message : 'Could not load finalist data from Supabase.');
+      } finally {
+        if (!cancelled) setDataLoading(false);
+      }
+    };
+    void loadFinalists();
+    return () => { cancelled = true; };
+  }, [notify]);
 
   // Persist to localStorage whenever state updates
   useEffect(() => {
@@ -791,7 +855,7 @@ export function useAdminData() {
   );
 
   return {
-    dataLoading: false,
+    dataLoading,
     syncing,
     toastMessage,
     teams: state.teams,
