@@ -7,6 +7,7 @@ import type { FoodCouponDoc } from '../../types/admin';
 
 interface CouponsViewProps {
   coupons: FoodCouponDoc[];
+  openScannerToken?: number;
   onSaveCoupon: (coupon: Omit<FoodCouponDoc, 'id'>, existingId?: string) => Promise<void>;
   onToggleRedeem: (coupon: FoodCouponDoc) => Promise<void>;
   onDeleteCoupon: (coupon: FoodCouponDoc) => Promise<void>;
@@ -29,6 +30,7 @@ const EMPTY_COUPON: Omit<FoodCouponDoc, 'id'> = {
 
 export function CouponsView({
   coupons,
+  openScannerToken = 0,
   onSaveCoupon,
   onToggleRedeem,
   onDeleteCoupon,
@@ -42,6 +44,12 @@ export function CouponsView({
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState<Omit<FoodCouponDoc, 'id'>>(EMPTY_COUPON);
   const [saving, setSaving] = useState(false);
+
+  React.useEffect(() => {
+    if (openScannerToken > 0) {
+      setScannerOpen(true);
+    }
+  }, [openScannerToken]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();

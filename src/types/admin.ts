@@ -1,4 +1,5 @@
 export type NavSection =
+  | 'overview'
   | 'timeline'
   | 'registration'
   | 'teams'

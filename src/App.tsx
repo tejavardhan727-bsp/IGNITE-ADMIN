@@ -6,6 +6,7 @@ import {
   ExternalLink,
   FileBarChart,
   HelpCircle,
+  LayoutDashboard,
   LogOut,
   Megaphone,
   Menu,
@@ -21,12 +22,13 @@ import {
 } from 'lucide-react';
 import { useTheme } from './context/ThemeContext';
 import { useAdminData } from './hooks/useAdminData';
+import { OverviewView } from './components/views/OverviewView';
 import { TimelineView } from './components/views/TimelineView';
 import { TeamsView } from './components/views/TeamsView';
 import { TeamDetailsView } from './components/views/TeamDetailsView';
 import { AssignedVolunteerView } from './components/views/AssignedVolunteerView';
 import { PitchingView } from './components/views/PitchingView';
-import { FoodCouponAdminView } from './components/views/FoodCouponAdminView';
+import { CouponsView } from './components/views/CouponsView';
 import { AnnouncementsView } from './components/views/AnnouncementsView';
 import { PeopleView } from './components/views/PeopleView';
 import { HelpDeskView } from './components/views/HelpDeskView';
@@ -47,6 +49,7 @@ const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Operations',
     items: [
+      { id: 'overview', label: 'Overview', icon: LayoutDashboard },
       { id: 'timeline', label: 'Event Timeline', icon: CalendarClock },
       { id: 'registration', label: 'Registration Area', icon: ClipboardCheck },
       { id: 'teams', label: 'Finalist Teams', icon: Users },
@@ -73,6 +76,7 @@ const NAV_GROUPS: NavGroup[] = [
 ];
 
 const SECTION_LABELS: Record<NavSection, string> = {
+  overview: 'Overview',
   timeline: 'Event Timeline',
   registration: 'Registration Area',
   teams: 'Finalist Teams',
@@ -87,6 +91,7 @@ const SECTION_LABELS: Record<NavSection, string> = {
 };
 
 const MORE_SECTIONS = new Set<NavSection>([
+  'teams',
   'assigned-volunteers',
   'pitching',
   'announcements',
@@ -136,9 +141,10 @@ export default function App() {
     }
   };
 
-  const [activeSection, setActiveSection] = useState<NavSection>('timeline');
-  const [previousSection, setPreviousSection] = useState<NavSection>('timeline');
+  const [activeSection, setActiveSection] = useState<NavSection>('overview');
+  const [previousSection, setPreviousSection] = useState<NavSection>('overview');
   const [selectedTeamId, setSelectedTeamId] = useState<string | null>(null);
+  const [openScannerToken, setOpenScannerToken] = useState(0);
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const navigate = (section: NavSection) => {
@@ -148,6 +154,11 @@ export default function App() {
     setActiveSection(section);
     setMobileOpen(false);
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  };
+
+  const openQrScannerDirect = () => {
+    navigate('coupons');
+    setOpenScannerToken((prev) => prev + 1);
   };
 
   const openTeamDetails = (teamId: string) => {
@@ -177,7 +188,7 @@ export default function App() {
       }
       setLoginPassword('');
       setLoginError('');
-      setActiveSection('timeline');
+      setActiveSection('overview');
       setAuthenticated(false);
       setSignedOutScreen(true);
     } finally {
@@ -392,6 +403,25 @@ export default function App() {
 
         {/* Main Viewport Content */}
         <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-5 pb-24 sm:px-8 sm:py-8 lg:pb-8">
+          {activeSection === 'overview' && (
+            <OverviewView
+              eventConfig={data.eventConfig}
+              teams={data.teams}
+              timeline={data.timeline}
+              pitchingSlots={data.pitchingSlots}
+              foodCoupons={data.foodCoupons}
+              announcements={data.announcements}
+              people={data.people}
+              auditLogs={data.auditLogs}
+              dataLoading={data.dataLoading}
+              onNavigate={navigate}
+              onOpenQrScanner={openQrScannerDirect}
+              onOpenTeamDetails={openTeamDetails}
+              onToggleTeamCheckIn={data.toggleTeamCheckIn}
+              onUpdateTimelineStatus={data.updateTimelineStatus}
+            />
+          )}
+
           {activeSection === 'timeline' && (
             <TimelineView
               timeline={data.timeline}
@@ -449,7 +479,15 @@ export default function App() {
             />
           )}
 
-          {activeSection === 'coupons' && <FoodCouponAdminView />}
+          {activeSection === 'coupons' && (
+            <CouponsView
+              coupons={data.foodCoupons}
+              openScannerToken={openScannerToken}
+              onSaveCoupon={data.saveFoodCoupon}
+              onToggleRedeem={data.toggleCouponRedemption}
+              onDeleteCoupon={data.deleteFoodCoupon}
+            />
+          )}
 
           {activeSection === 'announcements' && (
             <AnnouncementsView
@@ -500,7 +538,7 @@ export default function App() {
               totalCoupons={data.foodCoupons.length}
               loggingOut={loggingOut}
               onConfirmLogout={handleAdminLogout}
-              onCancel={() => navigate(previousSection === 'logout' ? 'timeline' : previousSection)}
+              onCancel={() => navigate(previousSection === 'logout' ? 'overview' : previousSection)}
             />
           )}
         </main>
@@ -514,10 +552,10 @@ export default function App() {
         <div className="grid h-14 grid-cols-5">
           {(
             [
+              { id: 'overview' as const, label: 'Overview', icon: LayoutDashboard },
               { id: 'timeline' as const, label: 'Agenda', icon: CalendarClock },
               { id: 'registration' as const, label: 'Register', icon: ClipboardCheck },
               { id: 'coupons' as const, label: 'Scan QR', icon: QrCode },
-              { id: 'teams' as const, label: 'Teams', icon: Users },
             ] as const
           ).map((item) => {
             const Icon = item.icon;
@@ -526,7 +564,7 @@ export default function App() {
               <button
                 key={item.id}
                 type="button"
-                onClick={() => navigate(item.id)}
+                onClick={() => (item.id === 'coupons' ? openQrScannerDirect() : navigate(item.id))}
                 className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
                   active
                     ? 'text-[#A62626] dark:text-[#C94A4A]'
