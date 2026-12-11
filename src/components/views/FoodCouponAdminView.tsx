@@ -50,17 +50,42 @@ export const FoodCouponAdminView: React.FC<{ openScannerToken?: number }> = ({ o
   const lastScannedRef = useRef('');
 
   const callFunction = useCallback(async (payload: Record<string, unknown>) => {
-    const token = window.localStorage.getItem('ignite_admin_access_token');
+    const accessKey = 'ignite_admin_access_token';
+    const refreshKey = 'ignite_admin_refresh_token';
+    let token = window.localStorage.getItem(accessKey);
     if (!token) throw new Error('Administrator session expired. Sign in again.');
-    const response = await fetch(FUNCTION_URL, {
+
+    const send = async (accessToken: string) => fetch(FUNCTION_URL, {
       method: 'POST',
-      headers: {
-        apikey: SUPABASE_KEY,
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      },
+      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
+
+    let response = await send(token);
+    // The main admin data hook refreshes expired sessions, but this screen has
+    // its own Edge Function request. Refresh and retry once on an auth failure.
+    if (response.status === 401 || response.status === 403) {
+      const refreshToken = window.localStorage.getItem(refreshKey);
+      if (refreshToken) {
+        const refreshed = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
+          method: 'POST',
+          headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refresh_token: refreshToken }),
+        });
+        if (refreshed.ok) {
+          const session = await refreshed.json();
+          if (session.access_token) {
+            token = session.access_token;
+            window.localStorage.setItem(accessKey, session.access_token);
+            if (session.refresh_token) window.localStorage.setItem(refreshKey, session.refresh_token);
+            response = await send(token);
+          }
+        } else {
+          window.localStorage.removeItem(accessKey);
+          window.localStorage.removeItem(refreshKey);
+        }
+      }
+    }
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || result.message || `Request failed (${response.status}).`);
     return result;
