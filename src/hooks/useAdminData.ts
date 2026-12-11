@@ -1021,6 +1021,7 @@ export function useAdminData() {
         college: truncateStr(person.college, 160),
         phone: truncateStr(person.phone, 32),
         email: truncateStr(person.email, 160),
+        linkedin: truncateStr(person.linkedin || '', 300),
         location: truncateStr(person.location, 160),
         assignedTeamId: truncateStr(person.assignedTeamId, 32),
         assignedTeamName: truncateStr(person.assignedTeamName, 100),
