@@ -78,15 +78,15 @@ export const FoodCouponAdminView: React.FC = () => {
   }, [callFunction]);
 
   const correctCoupon = async (coupon: CouponRow, targetStatus: 'active' | 'cancelled') => {
-    const isReuse = coupon.status === 'redeemed' && targetStatus === 'active';
-    if (!isReuse && correctionReason.trim().length < 5) { setLoadError('Please enter a correction reason (at least 5 characters).'); return; }
+    const isRestore = coupon.status === 'redeemed' && targetStatus === 'active';
+    if (!isRestore && correctionReason.trim().length < 5) { setLoadError('Please enter a correction reason (at least 5 characters).'); return; }
     setCorrectionBusy(true); setLoadError('');
     try {
-      const result = await callFunction({ action: 'correct', couponId: coupon.id, targetStatus, reason: isReuse ? '' : correctionReason.trim() });
+      const result = await callFunction({ action: 'correct', couponId: coupon.id, targetStatus, reason: isRestore ? '' : correctionReason.trim() });
       if (result.status !== 'corrected') throw new Error(result.message || 'Coupon correction was not applied.');
       setCorrectionId(null); setCorrectionReason('');
       await Promise.all([loadCoupons(), loadHistory()]);
-      setScanResult({ status: 'corrected', message: `Coupon correction saved: ${result.action}.` });
+      setScanResult({ status: 'corrected', message: `Coupon restored successfully. Audit action: ${result.action}.` });
     } catch (error) { setLoadError(error instanceof Error ? error.message : 'Could not correct coupon.'); }
     finally { setCorrectionBusy(false); }
   };
@@ -216,10 +216,10 @@ export const FoodCouponAdminView: React.FC = () => {
                     <td className="px-4 py-3 text-xs text-[#6B5E53] dark:text-[#A89B8E]">{coupon.redeemed_at ? new Date(coupon.redeemed_at).toLocaleString() : '—'}</td>
                     <td className="px-4 py-3 text-xs text-[#6B5E53] dark:text-[#A89B8E]">{coupon.redeemed_by_email || '—'}</td>
                     <td className="px-4 py-3">
-                      <button type="button" onClick={() => { setCorrectionId(correctionId === coupon.id ? null : coupon.id); setCorrectionReason(''); }} className="rounded-lg border border-black/15 px-3 py-1.5 text-xs font-semibold dark:border-white/15">{coupon.status === 'redeemed' ? 'Reuse' : coupon.status === 'active' ? 'Cancel' : 'Restore'}</button>
+                      <button type="button" onClick={() => { setCorrectionId(correctionId === coupon.id ? null : coupon.id); setCorrectionReason(''); }} className="rounded-lg border border-black/15 px-3 py-1.5 text-xs font-semibold dark:border-white/15">{coupon.status === 'redeemed' ? 'Restore' : coupon.status === 'active' ? 'Cancel' : 'Restore'}</button>
                       {correctionId === coupon.id && <div className="mt-2 min-w-56 space-y-2 rounded-lg border border-amber-500/30 bg-amber-50 p-3 dark:bg-amber-950/20">
-                        <p className="text-xs font-semibold">{coupon.status === 'redeemed' ? 'Reactivate redeemed coupon' : coupon.status === 'active' ? 'Cancel active coupon' : 'Restore cancelled coupon'}</p>
-                        {coupon.status === 'redeemed' ? <p className="text-xs text-[#6B5E53] dark:text-[#A89B8E]">No reason needed. The reuse action and administrator will still be recorded in the audit history.</p> : <textarea value={correctionReason} onChange={e => setCorrectionReason(e.target.value)} placeholder="Required reason for audit…" rows={2} maxLength={500} className="w-full rounded-md border border-black/15 bg-white p-2 text-xs dark:border-white/15 dark:bg-[#1A1715]" />}
+                        <p className="text-xs font-semibold">{coupon.status === 'redeemed' ? 'Restore redeemed coupon' : coupon.status === 'active' ? 'Cancel active coupon' : 'Restore cancelled coupon'}</p>
+                        {coupon.status === 'redeemed' ? <p className="text-xs text-[#6B5E53] dark:text-[#A89B8E]">No reason needed. The restore action and administrator will still be recorded in the audit history.</p> : <textarea value={correctionReason} onChange={e => setCorrectionReason(e.target.value)} placeholder="Required reason for audit…" rows={2} maxLength={500} className="w-full rounded-md border border-black/15 bg-white p-2 text-xs dark:border-white/15 dark:bg-[#1A1715]" />}
                         <div className="flex gap-2">
                           <button type="button" disabled={correctionBusy || (coupon.status !== 'redeemed' && correctionReason.trim().length < 5)} onClick={() => void correctCoupon(coupon, coupon.status === 'active' ? 'cancelled' : 'active')} className="rounded-md bg-[#A62626] px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">{correctionBusy ? 'Saving…' : 'Confirm'}</button>
                           <button type="button" onClick={() => setCorrectionId(null)} className="rounded-md border border-black/15 px-3 py-1.5 text-xs dark:border-white/15">Close</button>
