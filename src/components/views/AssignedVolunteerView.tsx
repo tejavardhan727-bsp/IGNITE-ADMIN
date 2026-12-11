@@ -29,6 +29,7 @@ const EMPTY_VOLUNTEER: Omit<DirectoryPersonDoc, 'id'> = {
   college: 'P.E.S. College of Engineering, Mandya',
   phone: '',
   email: '',
+  linkedin: '',
   location: 'AICTE IDEA Lab, PESCE, Mandya',
   assignedTeamId: '',
   assignedTeamName: '',
@@ -70,6 +71,7 @@ export function AssignedVolunteerView({
         v.code.toLowerCase().includes(q) ||
         v.phone.toLowerCase().includes(q) ||
         v.email.toLowerCase().includes(q) ||
+        (v.linkedin || '').toLowerCase().includes(q) ||
         v.department.toLowerCase().includes(q) ||
         v.assignedTeamId.toLowerCase().includes(q) ||
         v.assignedTeamName.toLowerCase().includes(q) ||
@@ -198,6 +200,7 @@ export function AssignedVolunteerView({
         { key: 'college', label: 'College' },
         { key: 'phone', label: 'Phone' },
         { key: 'email', label: 'Email' },
+        { key: 'linkedin', label: 'LinkedIn' },
         { key: 'location', label: 'Station / Location' },
         { key: 'shiftWindow', label: 'Shift Window' },
         { key: 'assignedTeamId', label: 'Assigned Team ID' },
@@ -546,6 +549,17 @@ export function AssignedVolunteerView({
                       value={form.email}
                       onChange={(e) => updateField('email', e.target.value)}
                       placeholder="volunteer@pesce.ac.in"
+                      className={INPUT_CLASS}
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className={LABEL_CLASS}>LinkedIn Profile URL</label>
+                    <input
+                      type="url"
+                      maxLength={300}
+                      value={form.linkedin || ''}
+                      onChange={(e) => updateField('linkedin', e.target.value)}
+                      placeholder="https://www.linkedin.com/in/..."
                       className={INPUT_CLASS}
                     />
                   </div>
