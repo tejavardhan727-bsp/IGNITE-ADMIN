@@ -5,7 +5,6 @@ import {
   ClipboardCheck,
   ExternalLink,
   FileBarChart,
-  HelpCircle,
   LayoutDashboard,
   LogOut,
   Megaphone,
@@ -32,7 +31,6 @@ import { CouponsView } from './components/views/CouponsView';
 import { FoodCouponAdminView } from './components/views/FoodCouponAdminView';
 import { AnnouncementsView } from './components/views/AnnouncementsView';
 import { PeopleView } from './components/views/PeopleView';
-import { HelpDeskView } from './components/views/HelpDeskView';
 import { ReportsSettingsView } from './components/views/ReportsSettingsView';
 import { LogoutView } from './components/views/LogoutView';
 import type { NavSection } from './types/admin';
@@ -64,7 +62,6 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { id: 'announcements', label: 'Announcements', icon: Megaphone },
       { id: 'people', label: 'Judges & Staff', icon: UserCheck },
-      { id: 'helpdesk', label: 'Help Desk & FAQs', icon: HelpCircle },
     ],
   },
   {
@@ -86,7 +83,6 @@ const SECTION_LABELS: Record<NavSection, string> = {
   coupons: 'Food Coupons',
   announcements: 'Announcements',
   people: 'Judges & Staff',
-  helpdesk: 'Help Desk & FAQs',
   reports: 'Reports & Settings',
   logout: 'Log Out',
 };
@@ -97,7 +93,6 @@ const MORE_SECTIONS = new Set<NavSection>([
   'pitching',
   'announcements',
   'people',
-  'helpdesk',
   'reports',
   'logout',
 ]);
@@ -500,14 +495,6 @@ export default function App() {
             />
           )}
 
-          {activeSection === 'helpdesk' && (
-            <HelpDeskView
-              items={data.helpDesk}
-              onSave={data.saveHelpDeskItem}
-              onDelete={data.deleteHelpDeskItem}
-            />
-          )}
-
           {activeSection === 'reports' && (
             <ReportsSettingsView
               eventConfig={data.eventConfig}
@@ -517,7 +504,6 @@ export default function App() {
               foodCoupons={data.foodCoupons}
               announcements={data.announcements}
               people={data.people}
-              helpDesk={data.helpDesk}
               auditLogs={data.auditLogs}
               onSaveConfig={data.saveEventConfig}
             />
