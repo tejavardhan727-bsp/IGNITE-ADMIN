@@ -77,6 +77,7 @@ export function PeopleView({
     { key: 'name', label: 'Name' },
     { key: 'roleTitle', label: 'Role / Designation' },
     { key: 'department', label: 'Department' },
+    { key: 'category', label: 'Track' },
     { key: 'college', label: 'College' },
     { key: 'phone', label: 'Phone' },
     { key: 'email', label: 'Email' },
@@ -91,6 +92,7 @@ export function PeopleView({
     { key: 'name', label: 'Name' },
     { key: 'roleTitle', label: 'Role' },
     { key: 'department', label: 'Dept' },
+    { key: 'category', label: 'Track' },
     { key: 'phone', label: 'Phone' },
     { key: 'email', label: 'Email' },
     { key: 'location', label: 'Station' },
@@ -232,6 +234,7 @@ export function PeopleView({
                   {person.college}
                 </p>
               )}
+              {person.category && <p className="font-medium text-[#3B6249] dark:text-[#6FA684]">Track: {person.category}</p>}
               {person.location && (
                 <p className="text-[#1A1715] dark:text-[#F5F1EB]">Station: {person.location}</p>
               )}
@@ -294,6 +297,7 @@ export function PeopleView({
                     <div className="mt-0.5 text-[11px] text-[#6B5E53] dark:text-[#A89B8E]">
                       {person.department} · {person.college}
                     </div>
+                    {person.category && <div className="mt-0.5 text-[11px] font-medium text-[#3B6249] dark:text-[#6FA684]">Track: {person.category}</div>}
                   </td>
                   <td className="px-4 py-3.5 align-top">
                     <div className="text-[#1A1715] dark:text-[#F5F1EB]">{person.location || '—'}</div>
