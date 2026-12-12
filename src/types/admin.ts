@@ -3,7 +3,6 @@ export type NavSection =
   | 'timeline'
   | 'registration'
   | 'teams'
-  | 'assigned-volunteers'
   | 'pitching'
   | 'coupons'
   | 'announcements'
