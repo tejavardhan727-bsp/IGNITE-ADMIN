@@ -9,7 +9,6 @@ import {
   Megaphone,
   Mic2,
   QrCode,
-  UserCog,
   Users,
 } from 'lucide-react';
 import { downloadExcel, downloadPdf } from '../../utils/exportUtils';
@@ -574,14 +573,6 @@ export function OverviewView({
               >
                 <QrCode className="h-4 w-4" />
                 <span>Scan Food QR</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate('assigned-volunteers')}
-                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-[rgba(26,23,21,0.14)] px-3 text-xs font-medium text-[#1A1715] transition-colors hover:bg-[#F3EFEA] whitespace-nowrap dark:border-[rgba(245,241,235,0.14)] dark:text-[#F5F1EB] dark:hover:bg-[#27211D]"
-              >
-                <UserCog className="h-4 w-4" />
-                <span>Volunteers</span>
               </button>
               <button
                 type="button"
