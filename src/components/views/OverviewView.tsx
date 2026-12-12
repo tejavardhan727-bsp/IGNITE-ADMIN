@@ -39,7 +39,6 @@ interface OverviewViewProps {
   onNavigate: (section: NavSection) => void;
   onOpenQrScanner: () => void;
   onOpenTeamDetails: (teamId: string) => void;
-  onToggleTeamCheckIn: (team: TeamDoc) => Promise<void>;
   onUpdateTimelineStatus: (event: TimelineDoc, status: TimelineDoc['status']) => Promise<void>;
 }
 
@@ -56,7 +55,6 @@ export function OverviewView({
   onNavigate,
   onOpenQrScanner,
   onOpenTeamDetails,
-  onToggleTeamCheckIn,
   onUpdateTimelineStatus,
 }: OverviewViewProps) {
   const stats = useMemo(() => {
@@ -556,14 +554,6 @@ export function OverviewView({
                       <p className="truncate font-mono-num text-xs text-[#6B5E53] dark:text-[#A89B8E]">
                         {team.teamId} · {team.track} · {team.leaderName || 'No leader set'}
                       </p>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onToggleTeamCheckIn(team)}
-                      className="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border border-[rgba(26,23,21,0.14)] px-3 text-xs font-medium text-[#1A1715] transition-colors hover:bg-[#3B6249] hover:border-[#3B6249] hover:text-white whitespace-nowrap dark:border-[rgba(245,241,235,0.14)] dark:text-[#F5F1EB] dark:hover:bg-[#6FA684] dark:hover:border-[#6FA684] dark:hover:text-[#161311]"
-                    >
-                      <Check className="h-3.5 w-3.5" />
-                      <span>Check In</span>
                     </button>
                   </div>
                 ))}
