@@ -183,7 +183,7 @@ export const MEMBER_EXPORT_HEADERS = [
   { key: 'teamId', label: 'Team ID' },
   { key: 'registrationId', label: 'Registration ID' },
   { key: 'teamName', label: 'Team Name' },
-  { key: 'teamCheckIn', label: 'Check-In Status' },
+  { key: 'teamCheckIn', label: 'Final Check-In Status' },
   { key: 'checkedInAt', label: 'Checked-In At' },
   { key: 'idCardsVerified', label: 'ID Cards Verified' },
   { key: 'kitIssued', label: 'Kit Issued' },
@@ -201,7 +201,7 @@ export const MEMBER_EXPORT_HEADERS = [
   { key: 'memberIdVerified', label: 'Member ID Verified' },
   { key: 'memberPresent', label: 'Member Present' },
   { key: 'assignedPitchSlotId', label: 'Pitch Slot' },
-  { key: 'assignedVolunteerId', label: 'Jury Volunteer' },
+  { key: 'assignedVolunteerId', label: 'Assigned Volunteer' },
   { key: 'registrationNotes', label: 'Registration Notes' },
 ] as const;
 
@@ -243,7 +243,7 @@ export function TeamDetailsView({
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const volunteers = useMemo(
-    () => people.filter((p) => p.group === 'Jury Volunteers'),
+    () => people.filter((p) => p.group === 'Assigned Volunteers'),
     [people],
   );
 
@@ -741,7 +741,7 @@ export function TeamDetailsView({
                       >
                         {form.checkedIn
                           ? `Checked In${form.checkedInAt ? ` · ${form.checkedInAt}` : ''}`
-                          : 'Awaiting Check-In'}
+                          : 'Awaiting Final Check-In'}
                       </span>
                       {dirty && (
                         <>
@@ -786,7 +786,7 @@ export function TeamDetailsView({
                         className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#3B6249] px-4 text-xs font-medium text-white transition-colors hover:bg-[#2F503B] disabled:opacity-60 whitespace-nowrap dark:bg-[#6FA684] dark:text-[#12100E] dark:hover:bg-[#82B696]"
                       >
                         <CheckCircle2 className="h-4 w-4" />
-                        <span>Confirm Check-In</span>
+                        <span>Confirm Final Check-In</span>
                       </button>
                     ) : (
                       activeTeam &&
@@ -797,7 +797,7 @@ export function TeamDetailsView({
                           className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[rgba(26,23,21,0.14)] px-3.5 text-xs font-medium text-[#6B5E53] transition-colors hover:bg-[#F3EFEA] whitespace-nowrap dark:border-[rgba(245,241,235,0.14)] dark:text-[#A89B8E] dark:hover:bg-[#27211D]"
                         >
                           <RotateCcw className="h-3.5 w-3.5" />
-                          <span>Revoke Check-In</span>
+                          <span>Revoke Final Check-In</span>
                         </button>
                       )
                     )}
@@ -1144,16 +1144,16 @@ export function TeamDetailsView({
                     </datalist>
                   </div>
                   <div>
-                    <label className={LABEL_CLASS}>Jury Volunteer ID</label>
+                    <label className={LABEL_CLASS}>Assigned Volunteer ID</label>
                     <input
-                      list="reg-coordinator-options"
+                      list="reg-volunteer-options"
                       maxLength={32}
                       value={form.assignedVolunteerId}
                       onChange={(e) => updateField('assignedVolunteerId', e.target.value)}
                       placeholder="IGN2-VOL-001"
                       className={`${INPUT_CLASS} font-mono-num`}
                     />
-                    <datalist id="reg-coordinator-options">
+                    <datalist id="reg-volunteer-options">
                       {volunteers.map((v) => (
                         <option key={v.id} value={v.code || v.name}>
                           {v.name} {v.phone ? `· ${v.phone}` : ''}
@@ -1271,7 +1271,7 @@ export function TeamDetailsView({
                   >
                     <CheckCircle2 className="h-4 w-4" />
                     <span>
-                      {form.checkedIn ? 'Save & Keep Confirmed' : 'Save & Confirm Check-In'}
+                      {form.checkedIn ? 'Save & Keep Final Check-In' : 'Save & Confirm Final Check-In'}
                     </span>
                   </button>
                 </div>
