@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Html5Qrcode } from 'html5-qrcode';
-import { FileDown } from 'lucide-react';
+import { FileDown, FileText } from 'lucide-react';
 import { subscribeSupabaseChanges } from '../../utils/supabaseRealtime';
 import { AlertCircle, CheckCircle2, LoaderCircle, QrCode, RefreshCw, ScanLine, ShieldCheck, Utensils, RotateCcw, Ban, History } from 'lucide-react';
 
@@ -229,6 +229,20 @@ export const FoodCouponAdminView: React.FC<{ openScannerToken?: number }> = ({ o
     const a = document.createElement('a'); a.href=url; a.download='ignite2-all-student-food-coupons.csv'; a.click(); URL.revokeObjectURL(url);
   };
 
+  const printAllCoupons = () => {
+    const popup = window.open('', '_blank');
+    if (!popup) { window.alert('Please allow pop-ups to print all food coupons.'); return; }
+    const esc = (value: string) => value.replace(/[&<>"]/g, (ch) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch] || ch));
+    const cards = coupons.map((coupon) => {
+      const code = `IGN2-${coupon.id.slice(0,8).toUpperCase()}-LNC`;
+      const payload = `IGNITE2.0|${coupon.participant_name}|${coupon.food_type}|${code}`;
+      const qr = 'https://api.qrserver.com/v1/create-qr-code/?size=600x600&margin=2&data=' + encodeURIComponent(payload);
+      return '<article class="coupon"><div class="eyebrow">IGNITE 2.0 · INDIVIDUAL LUNCH COUPON</div><h2>' + esc(coupon.participant_name) + '</h2><p class="team">' + esc(coupon.team_name) + '</p><div class="meta"><b>' + esc(coupon.food_type) + '</b><span>' + esc(coupon.status.toUpperCase()) + '</span></div><img src="' + qr + '"><p class="code">' + code + '</p><p class="meal">' + esc(coupon.meal_type) + '</p></article>';
+    }).join('');
+    popup.document.write('<!doctype html><html><head><meta charset="utf-8"><title>IGNITE 2.0 · All Student Food Coupons</title><style>@page{size:A4;margin:10mm}*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;color:#14251e}.grid{display:grid;grid-template-columns:1fr 1fr;gap:7mm}.coupon{height:130mm;border:1.5px solid #26734f;border-radius:5mm;padding:7mm;display:flex;flex-direction:column;align-items:center;text-align:center;break-inside:avoid}.eyebrow{font-size:8pt;letter-spacing:1.5px;font-weight:bold;color:#26734f}.coupon h2{font-size:20pt;margin:6mm 0 1mm}.team{font-size:10pt;color:#68756e;margin:0}.meta{display:flex;justify-content:space-between;gap:15mm;width:100%;margin:5mm 0;font-size:9pt;text-transform:uppercase}.coupon img{width:58mm;height:58mm;object-fit:contain}.code{font-family:monospace;font-weight:bold;letter-spacing:1px;font-size:10pt;margin:4mm 0 1mm}.meal{font-size:8pt;color:#68756e;margin:0}@media screen{body{padding:10mm;background:#edf1ed}.coupon{background:white}}</style></head><body><main class="grid">' + cards + '</main><script>window.addEventListener("load",()=>setTimeout(()=>window.print(),1200));window.addEventListener("afterprint",()=>window.close());</script></body></html>');
+    popup.document.close();
+  };
+
   const total = coupons.length;
   const redeemed = coupons.filter((coupon) => coupon.status === 'redeemed').length;
   const active = coupons.filter((coupon) => coupon.status === 'active').length;
@@ -274,6 +288,7 @@ export const FoodCouponAdminView: React.FC<{ openScannerToken?: number }> = ({ o
           <button type="button" onClick={() => void loadCoupons()} disabled={loading} className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-black/10 px-4 text-xs font-medium dark:border-white/15">
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
           </button>
+          <button type="button" onClick={printAllCoupons} disabled={loading || coupons.length===0} className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-black/10 px-4 text-xs font-medium dark:border-white/15 disabled:opacity-50"><FileText className="h-4 w-4"/> Print All Coupon QR Sheets</button>
           <button type="button" onClick={downloadAllCoupons} disabled={loading || coupons.length===0} className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-black/10 px-4 text-xs font-medium dark:border-white/15 disabled:opacity-50"><FileDown className="h-4 w-4"/> Download All Coupons</button>
           <button type="button" onClick={() => { setScanResult(null); setScannerOpen((open) => !open); }} className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#A62626] px-4 text-xs font-semibold text-white hover:bg-[#8C1F1F]">
             <ScanLine className="h-4 w-4" /> {scannerOpen ? 'Close Scanner' : 'Open QR Scanner'}
