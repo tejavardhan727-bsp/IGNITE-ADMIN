@@ -26,6 +26,7 @@ export interface TeamMemberDetail {
 export interface TeamDoc {
   id: string;
   teamId: string;
+  profileSlug?: string;
   registrationId: string;
   teamName: string;
   college: string;
