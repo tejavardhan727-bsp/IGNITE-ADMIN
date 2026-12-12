@@ -400,7 +400,7 @@ export const SEED_ANNOUNCEMENTS: AnnouncementDoc[] = [
     priority: 'Pinned',
     author: 'PESNEXT Technical Committee',
     body: 'Arrive with a working prototype that shows at least what you described in your submission. The time at the event is for improving what you have already built.',
-    actionNote: 'Mentoring Round 1 starts at 10:00 AM immediately after Inauguration.',
+    actionNote: 'Mentoring Round 1 starts at 10:30 AM after Inauguration.',
   },
   {
     id: 'ann-03',
@@ -472,7 +472,7 @@ export const SEED_PEOPLE: DirectoryPersonDoc[] = [
     code: 'IGN2-VOL-AI-01',
     name: 'Harshit',
     roleTitle: 'AI Track Volunteer',
-    group: 'Volunteer',
+    group: 'Assigned Volunteers',
     category: 'AI Track',
     department: '',
     college: '',
