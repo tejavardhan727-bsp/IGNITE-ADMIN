@@ -43,8 +43,9 @@ function downloadAllTeamQrSheets(teams: TeamDoc[]) {
   if (!popup) { window.alert('Please allow pop-ups to download the team QR sheets.'); return; }
   const esc = (value: string) => value.replace(/[&<>\"]/g, (ch) => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[ch] || ch));
   const pages = [...teams].sort((a,b) => (OFFICIAL_TEAM_NUMBERS[a.teamName] || 99) - (OFFICIAL_TEAM_NUMBERS[b.teamName] || 99)).map((team) => {
-    const number = OFFICIAL_TEAM_NUMBERS[team.teamName] || Number((team.teamId.match(/(\\d+)$/) || [])[1]) || 0;
-    const slug = team.teamName.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+    const normalized = team.teamName.toLowerCase().replace(/[^a-z0-9]/g,'');
+    const number = Object.entries(OFFICIAL_TEAM_NUMBERS).find(([name]) => name.toLowerCase().replace(/[^a-z0-9]/g,'') === normalized)?.[1] || Number((team.teamId.match(/(\\d+)$/) || [])[1]) || 0;
+    const slug = team.profileSlug || team.teamName.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
     const url = 'https://pesceignite2finale.vercel.app/finalists/' + slug;
     const qr = 'https://api.qrserver.com/v1/create-qr-code/?size=900x900&margin=2&data=' + encodeURIComponent(url);
     return '<section class="sheet"><img class="header" src="https://pesceignite2finale.vercel.app/assets/cutouts/college_header.png"><p class="kicker">IGNITE 2.0 · FINALIST TEAM</p><div class="number">TEAM ' + number + '</div><h1>' + esc(team.teamName) + '</h1><p class="track">' + esc(team.track || '') + '</p><img class="qr" src="' + qr + '"><p class="scan">SCAN TO OPEN TEAM PROFILE</p><p class="url">' + esc(url) + '</p><div class="footer"><svg viewBox="0 0 402 150"><text x="5" y="105" font-size="76" font-family="Arial" fill="#080808">.ennovate</text><path d="M216 120 H382" stroke="#080808" stroke-width="2"/></svg><img src="https://pesceignite2finale.vercel.app/assets/cutouts/organisers_strip.png"></div></section>';
