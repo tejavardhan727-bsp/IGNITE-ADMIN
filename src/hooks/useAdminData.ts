@@ -79,6 +79,7 @@ async function saveFinalistTeamRecord(team: TeamDoc, existingId?: string): Promi
     department: team.department,
     registration_status: team.registrationStatus,
     checked_in: team.checkedIn,
+    checked_in_at: team.checkedIn ? (team.checkedInAt || new Date().toISOString()) : null,
     leader_email: team.leaderEmail,
     leader_phone: team.leaderPhone,
     assigned_pitch_slot_id: team.assignedPitchSlotId || null,
@@ -146,7 +147,7 @@ async function updateFinalistTeamCheckIn(team: TeamDoc, checkedIn: boolean, stat
   const response = await fetch(`${SUPABASE_URL}/rest/v1/finalist_teams?id=eq.${team.id}`, {
     method: 'PATCH',
     headers: { ...adminHeaders(token), Prefer: 'return=representation' },
-    body: JSON.stringify({ checked_in: checkedIn, registration_status: status, updated_at: new Date().toISOString() }),
+    body: JSON.stringify({ checked_in: checkedIn, checked_in_at: checkedIn ? new Date().toISOString() : null, registration_status: status, updated_at: new Date().toISOString() }),
   });
   if (!response.ok) throw new Error(`Could not save check-in status (${response.status}).`);
   const rows = await response.json();
@@ -388,6 +389,7 @@ export function useAdminData() {
           return {
             id: row.id,
             teamId: row.registration_id || row.team_slug || `TEAM-${row.display_order}`,
+            profileSlug: row.team_slug || '',
             registrationId: row.registration_id || '',
             teamName: row.team_name || '',
             college: row.college_name || '',
