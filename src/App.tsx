@@ -404,7 +404,6 @@ export default function App() {
               onNavigate={navigate}
               onOpenQrScanner={openQrScannerDirect}
               onOpenTeamDetails={openTeamDetails}
-              onToggleTeamCheckIn={data.toggleTeamCheckIn}
               onUpdateTimelineStatus={data.updateTimelineStatus}
             />
           )}
