@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Html5QrcodeScanner } from 'html5-qrcode';
+import { Html5Qrcode } from 'html5-qrcode';
 import { subscribeSupabaseChanges } from '../../utils/supabaseRealtime';
 import { AlertCircle, CheckCircle2, LoaderCircle, QrCode, RefreshCw, ScanLine, ShieldCheck, Utensils, RotateCcw, Ban, History } from 'lucide-react';
 
@@ -44,7 +44,7 @@ export const FoodCouponAdminView: React.FC<{ openScannerToken?: number }> = ({ o
   const [detailsBusy, setDetailsBusy] = useState(false);
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'redeemed' | 'cancelled'>('all');
   const [history, setHistory] = useState<Array<{id:string; coupon_id:string; redeemed_by_email:string; redeemed_at:string; action:string; correction_reason:string|null}>>([]);
-  const scannerRef = useRef<Html5QrcodeScanner | null>(null);
+  const scannerRef = useRef<Html5Qrcode | null>(null);
   const scanBusyRef = useRef(false);
   const lastScannedRef = useRef('');
   const scanResultRef = useRef(false);
@@ -153,23 +153,22 @@ export const FoodCouponAdminView: React.FC<{ openScannerToken?: number }> = ({ o
 
   useEffect(() => {
     if (!scannerOpen) return;
-    const scanner = new Html5QrcodeScanner(
-      'ignite-food-coupon-reader',
-      { fps: 10, qrbox: { width: 250, height: 250 }, rememberLastUsedCamera: true },
-      false,
-    );
+    let disposed = false;
+    const scanner = new Html5Qrcode('ignite-food-coupon-reader', { verbose: false });
     scannerRef.current = scanner;
-    scanner.render(async (decodedText) => {
-      if (scanBusyRef.current || lastScannedRef.current === decodedText || scanResultRef.current) return;
+
+    const onDecoded = async (decodedText: string) => {
+      if (disposed || scanBusyRef.current || lastScannedRef.current === decodedText || scanResultRef.current) return;
       scanBusyRef.current = true;
+      scanResultRef.current = true;
+      scanner.pause(true);
       setScanBusy(true);
       setScanResult(null);
-      scanResultRef.current = true;
       try {
         const result = await callFunction({ action: 'redeem', qrValue: decodedText });
         setScanResult(result as ScanResult);
         lastScannedRef.current = decodedText;
-        if (result.status === 'redeemed') await loadCoupons();
+        await Promise.all([loadCoupons(), loadHistory()]);
       } catch (error) {
         setScanResult({
           status: 'invalid',
@@ -178,14 +177,43 @@ export const FoodCouponAdminView: React.FC<{ openScannerToken?: number }> = ({ o
       } finally {
         setScanBusy(false);
       }
-    }, () => {});
+    };
+
+    const startCamera = async () => {
+      try {
+        await scanner.start(
+          { facingMode: 'environment' },
+          { fps: 12, qrbox: { width: 260, height: 260 }, aspectRatio: 1, disableFlip: false },
+          onDecoded,
+          () => {},
+        );
+      } catch (error) {
+        if (disposed) return;
+        const detail = error instanceof Error ? error.message : String(error);
+        scanResultRef.current = true;
+        setScanResult({
+          status: 'invalid',
+          message: detail.toLowerCase().includes('permission')
+            ? 'Camera permission is blocked. Allow camera access for this website in your browser settings, then reopen the scanner.'
+            : `Could not start the rear camera. Check camera permission and make sure no other app is using it. Details: ${detail}`,
+        });
+      }
+    };
+
+    void startCamera();
     return () => {
+      disposed = true;
       scannerRef.current = null;
-      void scanner.clear().catch(() => {});
+      if (scanner.isScanning) {
+        void scanner.stop().then(() => scanner.clear()).catch(() => {});
+      } else {
+        try { scanner.clear(); } catch { /* Scanner was not fully initialised. */ }
+      }
       scanBusyRef.current = false;
+      scanResultRef.current = false;
       lastScannedRef.current = '';
     };
-  }, [scannerOpen, callFunction, loadCoupons]);
+  }, [scannerOpen, callFunction, loadCoupons, loadHistory]);
 
   const total = coupons.length;
   const redeemed = coupons.filter((coupon) => coupon.status === 'redeemed').length;
@@ -201,7 +229,7 @@ export const FoodCouponAdminView: React.FC<{ openScannerToken?: number }> = ({ o
       <div className="fixed inset-0 z-[100] flex min-h-screen flex-col overflow-y-auto bg-[#100E0D] text-white">
         <header className="flex items-center justify-between border-b border-white/10 px-4 py-4 sm:px-8">
           <div><p className="text-xs font-semibold uppercase tracking-[0.2em] text-red-300">IGNITE 2.0 · Food counter</p><h1 className="mt-1 text-xl font-bold sm:text-2xl">Lunch QR Scanner</h1></div>
-          <button type="button" onClick={() => { setScannerOpen(false); setScanResult(null); scanBusyRef.current = false; lastScannedRef.current = ""; }} className="rounded-lg border border-white/20 px-4 py-3 text-sm font-semibold">Exit scanner</button>
+          <button type="button" onClick={() => { setScannerOpen(false); setScanResult(null); scanBusyRef.current = false; scanResultRef.current = false; lastScannedRef.current = ""; }} className="rounded-lg border border-white/20 px-4 py-3 text-sm font-semibold">Exit scanner</button>
         </header>
         <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center gap-5 px-4 py-5 sm:px-8">
           <div className="rounded-2xl border border-white/10 bg-white p-3 text-black shadow-2xl"><div id="ignite-food-coupon-reader" className="mx-auto w-full max-w-2xl overflow-hidden rounded-xl" /></div>
@@ -210,7 +238,7 @@ export const FoodCouponAdminView: React.FC<{ openScannerToken?: number }> = ({ o
             <section aria-live="assertive" className={`rounded-2xl border p-5 sm:p-7 ${["redeemed","corrected"].includes(scanResult.status) ? "border-emerald-400 bg-emerald-950/70" : "border-red-400 bg-red-950/70"}`}>
               <div className="flex items-center gap-3">{["redeemed","corrected"].includes(scanResult.status) ? <CheckCircle2 className="h-10 w-10 text-emerald-300" /> : <AlertCircle className="h-9 w-9 text-red-300" />}<div><p className="text-2xl font-black tracking-wide">{scanResult.status === "redeemed" ? "DONE! COUPON ACCEPTED" : scanResult.status === "already_redeemed" ? "ALREADY USED" : scanResult.status === "cancelled" ? "COUPON CANCELLED" : scanResult.status === "corrected" ? "RESTORED" : "INVALID COUPON"}</p><p className="mt-1 text-sm text-white/80">{scanResult.message}</p></div></div>
               {scanResult.participant_name && <div className="mt-4 space-y-1 rounded-xl bg-black/20 p-4 text-base"><p><span className="text-white/60">Participant:</span> {scanResult.participant_name}</p>{scanResult.team_name && <p><span className="text-white/60">Team:</span> {scanResult.team_name}</p>}{scanResult.redeemed_at && <p className="text-sm text-white/70">Redeemed: {new Date(scanResult.redeemed_at).toLocaleString()}</p>}</div>}
-              <button type="button" onClick={() => { setScanResult(null); setScanBusy(false); scanBusyRef.current = false; lastScannedRef.current = ""; }} className="mt-5 min-h-16 w-full rounded-xl bg-white px-6 py-4 text-xl font-black text-black shadow-lg active:scale-[0.99]">NEXT PARTICIPANT →</button>
+              <button type="button" onClick={() => { setScanResult(null); setScanBusy(false); scanBusyRef.current = false; scanResultRef.current = false; lastScannedRef.current = ""; try { scannerRef.current?.resume(); } catch { /* Camera is not ready to resume. */ } }} className="mt-5 min-h-16 w-full rounded-xl bg-white px-6 py-4 text-xl font-black text-black shadow-lg active:scale-[0.99]">NEXT PARTICIPANT →</button>
             </section>
           )}
           {!scanResult && !scanBusy && <p className="text-center text-sm text-white/70">Hold the participant’s lunch QR inside the camera frame. The result will appear here.</p>}
