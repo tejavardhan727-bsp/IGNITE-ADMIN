@@ -318,7 +318,7 @@ export const FoodCouponAdminView: React.FC<{ openScannerToken?: number }> = ({ o
         <div className="flex flex-col gap-3 border-b border-black/10 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-white/10">
           <div>
             <div className="flex items-center gap-2 text-sm font-semibold"><Utensils className="h-4 w-4" /> Food coupon details & operations table</div>
-            <p className="mt-1 text-xs text-[#6B5E53] dark:text-[#A89B8E]">Set Veg / Non-Veg; restore used coupons instantly or cancel active coupons.</p>
+            <p className="mt-1 text-xs text-[#6B5E53] dark:text-[#A89B8E]">Set Veg / Non-Veg; restore redeemed or cancelled coupons instantly, without a confirmation dialog, or cancel active coupons.</p>
           </div>
           <div className="flex w-full flex-col gap-2 sm:max-w-md sm:flex-row">
             <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search name, team or coupon code…" className="h-10 w-full rounded-lg border border-black/15 bg-transparent px-3 text-sm outline-none dark:border-white/15" />
