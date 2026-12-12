@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Html5QrcodeScanner } from 'html5-qrcode';
+import { subscribeSupabaseChanges } from '../../utils/supabaseRealtime';
 import { AlertCircle, CheckCircle2, LoaderCircle, QrCode, RefreshCw, ScanLine, ShieldCheck, Utensils, RotateCcw, Ban, History } from 'lucide-react';
 
 interface CouponRow {
@@ -133,7 +134,20 @@ export const FoodCouponAdminView: React.FC<{ openScannerToken?: number }> = ({ o
     finally { setCorrectionBusy(false); }
   };
 
-  useEffect(() => { void loadCoupons(); void loadHistory(); }, [loadCoupons, loadHistory]);
+  useEffect(() => {
+    void loadCoupons();
+    void loadHistory();
+    const adminToken = window.localStorage.getItem('ignite_admin_access_token') || SUPABASE_KEY;
+    const unsubscribe = subscribeSupabaseChanges(
+      SUPABASE_URL,
+      SUPABASE_KEY,
+      ['food_coupons', 'food_coupon_redemptions'],
+      () => { void loadCoupons(); void loadHistory(); },
+      adminToken,
+    );
+    const fallback = window.setInterval(() => { void loadCoupons(); void loadHistory(); }, 30000);
+    return () => { unsubscribe(); window.clearInterval(fallback); };
+  }, [loadCoupons, loadHistory]);
 
   useEffect(() => { if (openScannerToken > 0) setScannerOpen(true); }, [openScannerToken]);
 
