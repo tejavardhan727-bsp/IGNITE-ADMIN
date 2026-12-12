@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Check, FileSpreadsheet, FileText, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
+import { Check, FileSpreadsheet, FileText, Pencil, Plus, Search, Trash2, Upload, QrCode } from 'lucide-react';
 import { INPUT_CLASS, LABEL_CLASS, ModalShell } from '../ui/ModalShell';
 import { downloadExcel, downloadPdf } from '../../utils/exportUtils';
 import type { TeamDoc } from '../../types/admin';
@@ -32,6 +32,26 @@ const EMPTY_TEAM: Omit<TeamDoc, 'id'> = {
   assignedPitchSlotId: '',
   assignedVolunteerId: '',
 };
+
+
+const OFFICIAL_TEAM_NUMBERS: Record<string, number> = {
+  'BioBloom':1,'KILBSYS':2,'GloreX':3,'Bio Circuit':4,'Infinite Ignity':5,'IGN8':6,'Hawks':7,'Vangaurd IFF':8,'Elevate X':9,"Schrodinger's Cat":10,'Hector 44':11,'Alpha':12,'Team Levana':13,'S Quad':14,'Dark Decoders':15,'C#Coda':16,'Nexus First':17,'Ripplers':18,'Famstrix':19,'Logic Loop':20,'Embedded Rebels':21,'Quadrant':22,'Raghava':23,'Tech Hunters':24,'Quantum Minds':25,'Cigazz':26,'Gandiva X':27,'LocalX':28,'Bitblazers':29,'Zinia':30,'Revolt X':31,'Team Nexus':32,'Thermotech':33,
+};
+
+function downloadAllTeamQrSheets(teams: TeamDoc[]) {
+  const popup = window.open('', '_blank');
+  if (!popup) { window.alert('Please allow pop-ups to download the team QR sheets.'); return; }
+  const esc = (value: string) => value.replace(/[&<>\"]/g, (ch) => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[ch] || ch));
+  const pages = [...teams].sort((a,b) => (OFFICIAL_TEAM_NUMBERS[a.teamName] || 99) - (OFFICIAL_TEAM_NUMBERS[b.teamName] || 99)).map((team) => {
+    const number = OFFICIAL_TEAM_NUMBERS[team.teamName] || Number((team.teamId.match(/(\\d+)$/) || [])[1]) || 0;
+    const slug = team.teamName.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+    const url = 'https://pesceignite2finale.vercel.app/finalists/' + slug;
+    const qr = 'https://api.qrserver.com/v1/create-qr-code/?size=900x900&margin=2&data=' + encodeURIComponent(url);
+    return '<section class="sheet"><img class="header" src="https://pesceignite2finale.vercel.app/assets/cutouts/college_header.png"><p class="kicker">IGNITE 2.0 · FINALIST TEAM</p><div class="number">TEAM ' + number + '</div><h1>' + esc(team.teamName) + '</h1><p class="track">' + esc(team.track || '') + '</p><img class="qr" src="' + qr + '"><p class="scan">SCAN TO OPEN TEAM PROFILE</p><p class="url">' + esc(url) + '</p><div class="footer"><svg viewBox="0 0 402 150"><text x="5" y="105" font-size="76" font-family="Arial" fill="#080808">.ennovate</text><path d="M216 120 H382" stroke="#080808" stroke-width="2"/></svg><img src="https://pesceignite2finale.vercel.app/assets/cutouts/organisers_strip.png"></div></section>';
+  }).join('');
+  popup.document.write('<!doctype html><html><head><meta charset="utf-8"><title>IGNITE 2.0 · All Team QR Sheets</title><style>@page{size:A4;margin:0}*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;color:#102c27}.sheet{width:210mm;height:297mm;padding:12mm 16mm;display:flex;flex-direction:column;align-items:center;page-break-after:always;break-after:page}.header{width:100%;height:32mm;object-fit:contain}.kicker{margin:8mm 0 2mm;font-size:10pt;letter-spacing:3px;color:#60746d;font-weight:bold}.number{font-size:32pt;font-weight:900;letter-spacing:1px;color:#0a725e;margin:3mm 0}.sheet h1{font-size:31pt;text-align:center;margin:2mm 0}.track{font-size:12pt;color:#60746d}.qr{width:112mm;height:112mm;object-fit:contain;margin:8mm 0 4mm}.scan{font-weight:bold;letter-spacing:2px;font-size:11pt}.url{font-size:9pt;color:#64746f}.footer{margin-top:auto;width:100%;border-top:1px solid #ddd;padding-top:7mm;display:flex;flex-direction:column;align-items:center;gap:3mm}.footer svg{width:42mm;height:16mm}.footer img{width:100%;height:22mm;object-fit:contain}@media screen{body{background:#e8eeeb}.sheet{margin:8mm auto;background:white;box-shadow:0 2mm 8mm #0002}}</style></head><body>' + pages + '<script>window.addEventListener("load",()=>setTimeout(()=>window.print(),900));window.addEventListener("afterprint",()=>window.close());</script></body></html>');
+  popup.document.close();
+}
 
 function parseCsvRows(csvText: string): Omit<TeamDoc, 'id'>[] {
   const lines = csvText
@@ -242,6 +262,9 @@ export function TeamsView({
             onChange={handleCsvUpload}
             className="hidden"
           />
+          <button type="button" onClick={() => downloadAllTeamQrSheets(teams)} className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[rgba(26,23,21,0.14)] bg-white px-3.5 text-xs font-medium text-[#1A1715] hover:bg-[#F3EFEA] whitespace-nowrap dark:border-[rgba(245,241,235,0.14)] dark:bg-[#1E1A17] dark:text-[#F5F1EB]">
+            <QrCode className="h-3.5 w-3.5" /><span>Download All Team QR Sheets</span>
+          </button>
           <button
             type="button"
             onClick={handleExportExcel}
