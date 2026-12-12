@@ -35,22 +35,46 @@ const EMPTY_TEAM: Omit<TeamDoc, 'id'> = {
 
 
 const OFFICIAL_TEAM_NUMBERS: Record<string, number> = {
-  'BioBloom':1,'KILBSYS':2,'GloreX':3,'Bio Circuit':4,'Infinite Ignity':5,'IGN8':6,'Hawks':7,'Vangaurd IFF':8,'Elevate X':9,"Schrodinger's Cat":10,'Hector 44':11,'Alpha':12,'Team Levana':13,'S Quad':14,'Dark Decoders':15,'C#Coda':16,'Nexus First':17,'Ripplers':18,'Famstrix':19,'Logic Loop':20,'Embedded Rebels':21,'Quadrant':22,'Raghava':23,'Tech Hunters':24,'Quantum Minds':25,'Cigazz':26,'Gandiva X':27,'LocalX':28,'Bitblazers':29,'Zinia':30,'Revolt X':31,'Team Nexus':32,'Thermotech':33,
+  'biobloom': 1, 'kilbsys': 2, 'glorex': 3, 'biocircuits': 4,
+  'infiniteignity': 5, 'ign8': 6, 'hawks': 7, 'vanguardiff': 8,
+  'elevatex': 9, 'schrodingerscat': 10, 'hector44': 11, 'alpha': 12,
+  'teamlevana': 13, 'squad': 14, 'darkdecoders': 15, 'ccoda': 16,
+  'nexusfirst': 17, 'ripplers': 18, 'famstrix': 19, 'logicloop': 20,
+  'embeddedrebels': 21, 'quadrant': 22, 'raghava': 23, 'techhunters': 24,
+  'quantumminds': 25, 'cigazz': 26, 'gandivax': 27, 'localx': 28,
+  'bitblazers': 29, 'zinia': 30, 'revoltx': 31, 'teamnexus': 32,
+  'thermotech': 33,
+};
+
+const getOfficialTeamNumber = (team: TeamDoc): number | undefined => {
+  const slug = (team.profileSlug || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const name = team.teamName.toLowerCase().replace(/[^a-z0-9]/g, '');
+  return OFFICIAL_TEAM_NUMBERS[slug] ?? OFFICIAL_TEAM_NUMBERS[name];
 };
 
 function downloadAllTeamQrSheets(teams: TeamDoc[]) {
+  const numbered = teams.map((team) => ({ team, number: getOfficialTeamNumber(team) }));
+  const missing = numbered.filter((entry) => !entry.number);
+  const numbers = numbered.map((entry) => entry.number).filter((number): number is number => Boolean(number));
+  const duplicates = numbers.filter((number, index) => numbers.indexOf(number) !== index);
+  const absent = Array.from({ length: 33 }, (_, index) => index + 1).filter((number) => !numbers.includes(number));
+  if (teams.length !== 33 || missing.length || duplicates.length || absent.length) {
+    window.alert(`QR sheet export stopped: expected exactly 33 teams numbered 1–33. Unnumbered: ${missing.map(({team}) => team.teamName).join(', ') || 'none'}. Duplicate numbers: ${[...new Set(duplicates)].join(', ') || 'none'}. Missing numbers: ${absent.join(', ') || 'none'}.`);
+    return;
+  }
+
   const popup = window.open('', '_blank');
   if (!popup) { window.alert('Please allow pop-ups to download the team QR sheets.'); return; }
-  const esc = (value: string) => value.replace(/[&<>\"]/g, (ch) => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[ch] || ch));
-  const pages = [...teams].sort((a,b) => (OFFICIAL_TEAM_NUMBERS[a.teamName] || 99) - (OFFICIAL_TEAM_NUMBERS[b.teamName] || 99)).map((team) => {
-    const normalized = team.teamName.toLowerCase().replace(/[^a-z0-9]/g,'');
-    const number = Object.entries(OFFICIAL_TEAM_NUMBERS).find(([name]) => name.toLowerCase().replace(/[^a-z0-9]/g,'') === normalized)?.[1] || Number((team.teamId.match(/(\\d+)$/) || [])[1]) || 0;
-    const slug = team.profileSlug || team.teamName.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
-    const url = 'https://pesceignite2finale.vercel.app/finalists/' + slug;
-    const qr = 'https://api.qrserver.com/v1/create-qr-code/?size=900x900&margin=2&data=' + encodeURIComponent(url);
-    return '<section class="sheet"><img class="header" src="https://pesceignite2finale.vercel.app/assets/cutouts/college_header.png"><p class="kicker">IGNITE 2.0 · FINALIST TEAM</p><div class="number">TEAM ' + number + '</div><h1>' + esc(team.teamName) + '</h1><p class="track">' + esc(team.track || '') + '</p><img class="qr" src="' + qr + '"><p class="scan">SCAN TO OPEN TEAM PROFILE</p><p class="url">' + esc(url) + '</p><div class="footer"><svg viewBox="0 0 402 150"><text x="5" y="105" font-size="76" font-family="Arial" fill="#080808">.ennovate</text><path d="M216 120 H382" stroke="#080808" stroke-width="2"/></svg><img src="https://pesceignite2finale.vercel.app/assets/cutouts/organisers_strip.png"></div></section>';
-  }).join('');
-  popup.document.write('<!doctype html><html><head><meta charset="utf-8"><title>IGNITE 2.0 · All Team QR Sheets</title><style>@page{size:A4;margin:0}*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;color:#102c27}.sheet{width:210mm;height:297mm;padding:12mm 16mm;display:flex;flex-direction:column;align-items:center;page-break-after:always;break-after:page}.header{width:100%;height:32mm;object-fit:contain}.kicker{margin:8mm 0 2mm;font-size:10pt;letter-spacing:3px;color:#60746d;font-weight:bold}.number{font-size:32pt;font-weight:900;letter-spacing:1px;color:#0a725e;margin:3mm 0}.sheet h1{font-size:31pt;text-align:center;margin:2mm 0}.track{font-size:12pt;color:#60746d}.qr{width:112mm;height:112mm;object-fit:contain;margin:8mm 0 4mm}.scan{font-weight:bold;letter-spacing:2px;font-size:11pt}.url{font-size:9pt;color:#64746f}.footer{margin-top:auto;width:100%;border-top:1px solid #ddd;padding-top:7mm;display:flex;flex-direction:column;align-items:center;gap:3mm}.footer svg{width:42mm;height:16mm}.footer img{width:100%;height:22mm;object-fit:contain}@media screen{body{background:#e8eeeb}.sheet{margin:8mm auto;background:white;box-shadow:0 2mm 8mm #0002}}</style></head><body>' + pages + '<script>window.addEventListener("load",()=>setTimeout(()=>window.print(),900));window.addEventListener("afterprint",()=>window.close());</script></body></html>');
+  const esc = (value: string) => value.replace(/[&<>"]/g, (ch) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch] || ch));
+  const pages = numbered
+    .sort((a, b) => (a.number as number) - (b.number as number))
+    .map(({ team, number }) => {
+      const slug = team.profileSlug || team.teamName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      const url = 'https://pesceignite2finale.vercel.app/finalists/' + slug;
+      const qr = 'https://api.qrserver.com/v1/create-qr-code/?size=900x900&margin=2&data=' + encodeURIComponent(url);
+      return '<section class="sheet"><img class="header" src="https://pesceignite2finale.vercel.app/assets/cutouts/college_header.png"><div class="header-caption">SRI K. S. VIJAY.</div><p class="kicker">IGNITE 2.0 · FINALIST TEAM</p><div class="number">TEAM ' + number + '</div><h1>' + esc(team.teamName) + '</h1><p class="track">' + esc(team.track || '') + '</p><img class="qr" src="' + qr + '"><p class="scan">SCAN TO OPEN TEAM PROFILE</p><p class="url">' + esc(url) + '</p><div class="footer"><svg viewBox="0 0 402 150"><text x="5" y="105" font-size="76" font-family="Arial" fill="#080808">.ennovate</text><path d="M216 120 H382" stroke="#080808" stroke-width="2"/></svg><img src="https://pesceignite2finale.vercel.app/assets/cutouts/organisers_strip.png"></div></section>';
+    }).join('');
+  popup.document.write('<!doctype html><html><head><meta charset="utf-8"><title>IGNITE 2.0 · All Team QR Sheets</title><style>@page{size:A4;margin:0}*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;color:#102c27}.sheet{width:210mm;height:297mm;padding:10mm 16mm;display:flex;flex-direction:column;align-items:center;page-break-after:always;break-after:page}.header{width:100%;height:30mm;object-fit:contain}.header-caption{font-size:9pt;font-weight:700;letter-spacing:1.5px;color:#102c27;margin-top:1mm}.kicker{margin:5mm 0 2mm;font-size:10pt;letter-spacing:3px;color:#60746d;font-weight:bold}.number{font-size:32pt;font-weight:900;letter-spacing:1px;color:#0a725e;margin:3mm 0}.sheet h1{font-size:31pt;text-align:center;margin:2mm 0}.track{font-size:12pt;color:#60746d}.qr{width:112mm;height:112mm;object-fit:contain;margin:7mm 0 4mm}.scan{font-weight:bold;letter-spacing:2px;font-size:11pt}.url{font-size:9pt;color:#64746f}.footer{margin-top:auto;width:100%;border-top:1px solid #ddd;padding-top:6mm;display:flex;flex-direction:column;align-items:center;gap:3mm}.footer svg{width:42mm;height:16mm}.footer img{width:100%;height:22mm;object-fit:contain}@media screen{body{background:#e8eeeb}.sheet{margin:8mm auto;background:white;box-shadow:0 2mm 8mm #0002}}</style></head><body>' + pages + '<script>window.addEventListener("load",()=>setTimeout(()=>window.print(),900));window.addEventListener("afterprint",()=>window.close());</script></body></html>');
   popup.document.close();
 }
 
