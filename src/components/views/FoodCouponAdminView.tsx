@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Html5Qrcode } from 'html5-qrcode';
+import { FileDown } from 'lucide-react';
 import { subscribeSupabaseChanges } from '../../utils/supabaseRealtime';
 import { AlertCircle, CheckCircle2, LoaderCircle, QrCode, RefreshCw, ScanLine, ShieldCheck, Utensils, RotateCcw, Ban, History } from 'lucide-react';
 
@@ -121,7 +122,7 @@ export const FoodCouponAdminView: React.FC<{ openScannerToken?: number }> = ({ o
   };
 
   const correctCoupon = async (coupon: CouponRow, targetStatus: 'active' | 'cancelled') => {
-    const isRestore = coupon.status === 'redeemed' && targetStatus === 'active';
+    const isRestore = targetStatus === 'active';
     if (!isRestore && correctionReason.trim().length < 5) { setLoadError('Please enter a correction reason (at least 5 characters).'); return; }
     setCorrectionBusy(true); setLoadError('');
     try {
@@ -219,6 +220,15 @@ export const FoodCouponAdminView: React.FC<{ openScannerToken?: number }> = ({ o
     };
   }, [scannerOpen, callFunction, loadCoupons, loadHistory]);
 
+  const downloadAllCoupons = () => {
+    const columns = ['Coupon ID','Participant','Team','Meal','Food Preference','Status','Issued At','Redeemed At'];
+    const rows = coupons.map((x) => [x.id,x.participant_name,x.team_name,x.meal_type,x.food_type,x.status,x.issued_at,x.redeemed_at || '']);
+    const csv = [columns,...rows].map((row) => row.map((v) => '"' + String(v ?? '').replace(/"/g,'""') + '"').join(',')).join('\\r\\n');
+    const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href=url; a.download='ignite2-all-student-food-coupons.csv'; a.click(); URL.revokeObjectURL(url);
+  };
+
   const total = coupons.length;
   const redeemed = coupons.filter((coupon) => coupon.status === 'redeemed').length;
   const active = coupons.filter((coupon) => coupon.status === 'active').length;
@@ -264,6 +274,7 @@ export const FoodCouponAdminView: React.FC<{ openScannerToken?: number }> = ({ o
           <button type="button" onClick={() => void loadCoupons()} disabled={loading} className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-black/10 px-4 text-xs font-medium dark:border-white/15">
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
           </button>
+          <button type="button" onClick={downloadAllCoupons} disabled={loading || coupons.length===0} className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-black/10 px-4 text-xs font-medium dark:border-white/15 disabled:opacity-50"><FileDown className="h-4 w-4"/> Download All Coupons</button>
           <button type="button" onClick={() => { setScanResult(null); setScannerOpen((open) => !open); }} className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#A62626] px-4 text-xs font-semibold text-white hover:bg-[#8C1F1F]">
             <ScanLine className="h-4 w-4" /> {scannerOpen ? 'Close Scanner' : 'Open QR Scanner'}
           </button>
@@ -323,7 +334,7 @@ export const FoodCouponAdminView: React.FC<{ openScannerToken?: number }> = ({ o
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap gap-1.5">
                         <button type="button" onClick={() => { setEditingId(editingId === coupon.id ? null : coupon.id); setEditFoodType(coupon.food_type || 'Not specified'); }} className="rounded-lg border border-black/15 px-3 py-1.5 text-xs font-semibold dark:border-white/15">Edit details</button>
-                        <button type="button" onClick={() => { if (coupon.status === 'redeemed') { void correctCoupon(coupon, 'active'); } else { setCorrectionId(correctionId === coupon.id ? null : coupon.id); setCorrectionReason(''); } }} disabled={correctionBusy} className="rounded-lg border border-black/15 px-3 py-1.5 text-xs font-semibold dark:border-white/15">{coupon.status === 'redeemed' ? 'Restore used' : coupon.status === 'active' ? 'Cancel' : 'Restore'}</button>
+                        <button type="button" onClick={() => { if (coupon.status !== 'active') { void correctCoupon(coupon, 'active'); } else { setCorrectionId(correctionId === coupon.id ? null : coupon.id); setCorrectionReason(''); } }} disabled={correctionBusy} className="rounded-lg border border-black/15 px-3 py-1.5 text-xs font-semibold dark:border-white/15">{coupon.status !== 'active' ? 'Restore' : 'Cancel'}</button>
                       </div>
                       {editingId === coupon.id && <div className="mt-2 min-w-60 space-y-2 rounded-lg border border-sky-500/30 bg-sky-50 p-3 dark:bg-sky-950/20">
                         <p className="text-xs font-semibold">Edit food type</p>
