@@ -24,7 +24,7 @@ import { useAdminData } from './hooks/useAdminData';
 import { OverviewView } from './components/views/OverviewView';
 import { TimelineView } from './components/views/TimelineView';
 import { TeamDetailsView } from './components/views/TeamDetailsView';
-import { AssignedVolunteerView } from './components/views/AssignedVolunteerView';
+import { AssignedCoordinatorView } from './components/views/AssignedVolunteerView';
 import { PitchingView } from './components/views/PitchingView';
 import { CouponsView } from './components/views/CouponsView';
 import { FoodCouponAdminView } from './components/views/FoodCouponAdminView';
@@ -444,7 +444,7 @@ export default function App() {
           )}
 
           {activeSection === 'assigned-volunteers' && (
-            <AssignedVolunteerView
+            <AssignedCoordinatorView
               people={data.people}
               teams={data.teams}
               onSavePerson={data.savePerson}
