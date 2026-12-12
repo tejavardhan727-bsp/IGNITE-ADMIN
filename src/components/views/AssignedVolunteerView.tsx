@@ -12,7 +12,7 @@ import { INPUT_CLASS, LABEL_CLASS } from '../ui/ModalShell';
 import { downloadExcel, downloadPdf } from '../../utils/exportUtils';
 import type { DirectoryPersonDoc, TeamDoc } from '../../types/admin';
 
-interface AssignedVolunteerViewProps {
+interface AssignedCoordinatorViewProps {
   people: DirectoryPersonDoc[];
   teams: TeamDoc[];
   onSavePerson: (person: Omit<DirectoryPersonDoc, 'id'>, existingId?: string) => Promise<void>;
@@ -20,12 +20,12 @@ interface AssignedVolunteerViewProps {
 }
 
 const EMPTY_VOLUNTEER: Omit<DirectoryPersonDoc, 'id'> = {
-  directoryType: 'Volunteer',
+  directoryType: 'Organiser',
   code: '',
   name: '',
-  roleTitle: 'Team Coordinator',
-  group: 'Volunteer',
-  category: 'Team Escort & Floor Support',
+  roleTitle: 'Jury Coordinator',
+  group: 'Jury Coordinators',
+  category: 'Jury & Track Coordination',
   department: '',
   college: 'P.E.S. College of Engineering, Mandya',
   phone: '',
@@ -46,8 +46,8 @@ export function AssignedVolunteerView({
   onSavePerson,
   onDeletePerson,
 }: AssignedVolunteerViewProps) {
-  const volunteers = useMemo(
-    () => people.filter((p) => p.directoryType === 'Volunteer'),
+  const coordinators = useMemo(
+    () => people.filter((p) => p.group === 'Jury Coordinators'),
     [people],
   );
 
@@ -63,7 +63,7 @@ export function AssignedVolunteerView({
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return volunteers.filter((v) => {
+    return coordinators.filter((v) => {
       const hasTeam = Boolean(v.assignedTeamId.trim() || v.assignedTeamName.trim());
       if (assignmentFilter === 'assigned' && !hasTeam) return false;
       if (assignmentFilter === 'unassigned' && hasTeam) return false;
@@ -80,30 +80,30 @@ export function AssignedVolunteerView({
         v.location.toLowerCase().includes(q)
       );
     });
-  }, [volunteers, search, assignmentFilter]);
+  }, [coordinators, search, assignmentFilter]);
 
-  const activeVolunteer = useMemo(() => {
+  const activeCoordinator = useMemo(() => {
     if (creatingNew) return null;
     if (selectedId) {
-      const found = volunteers.find((v) => v.id === selectedId);
+      const found = coordinators.find((v) => v.id === selectedId);
       if (found) return found;
     }
-    return volunteers[0] ?? null;
-  }, [creatingNew, selectedId, volunteers]);
+    return coordinators[0] ?? null;
+  }, [creatingNew, selectedId, coordinators]);
 
   useEffect(() => {
     if (creatingNew) return;
-    if (activeVolunteer) {
+    if (activeCoordinator) {
       const { id: _id, ...rest } = activeVolunteer;
       setForm({
         ...EMPTY_VOLUNTEER,
         ...rest,
-        directoryType: 'Volunteer',
+        directoryType: 'Organiser',
       });
       setDirty(false);
       setConfirmDelete(false);
     }
-  }, [activeVolunteer, creatingNew]);
+  }, [activeCoordinator, creatingNew]);
 
   const updateField = <K extends keyof Omit<DirectoryPersonDoc, 'id'>>(
     key: K,
@@ -134,7 +134,7 @@ export function AssignedVolunteerView({
     setConfirmDelete(false);
     setForm({
       ...EMPTY_VOLUNTEER,
-      code: `IGN2-VOL-${nextNum}`,
+      code: `IGN2-JCO-${nextNum}`,
     });
     setDirty(true);
   };
@@ -155,7 +155,7 @@ export function AssignedVolunteerView({
       setForm({
         ...EMPTY_VOLUNTEER,
         ...rest,
-        directoryType: 'Volunteer',
+        directoryType: 'Organiser',
       });
       setDirty(false);
     }
@@ -170,7 +170,7 @@ export function AssignedVolunteerView({
         {
           ...form,
           directoryType: 'Volunteer',
-          group: form.group || 'Volunteer',
+          group: 'Jury Coordinators',
         },
         creatingNew ? undefined : activeVolunteer?.id,
       );
@@ -196,7 +196,7 @@ export function AssignedVolunteerView({
   };
 
   const volunteerExportColumns = [
-    { key: 'code', label: 'Volunteer ID' },
+    { key: 'code', label: 'Coordinator ID' },
     { key: 'name', label: 'Full Name' },
     { key: 'usnOrId', label: 'USN / Roll No' },
     { key: 'roleTitle', label: 'Role / Duty' },
@@ -227,7 +227,7 @@ export function AssignedVolunteerView({
   const handleExportVolunteersExcel = () => {
     downloadExcel(
       'ignite2-assigned-volunteers.xlsx',
-      'Assigned Volunteers',
+      'Jury Coordinators',
       volunteerExportColumns,
       volunteerExportRows(),
     );
@@ -427,7 +427,7 @@ export function AssignedVolunteerView({
           {!activeVolunteer && !creatingNew ? (
             <div className="rounded-2xl border border-[rgba(26,23,21,0.1)] bg-white p-10 text-center dark:border-[rgba(245,241,235,0.1)] dark:bg-[#1E1A17]">
               <p className="font-display text-base font-semibold text-[#1A1715] dark:text-[#F5F1EB]">
-                No assigned volunteers yet
+                No assigned coordinators yet
               </p>
               <p className="mt-1 text-xs text-[#6B5E53] dark:text-[#A89B8E]">
                 Add your first volunteer to manage their contact info, station, shift, and team assignment.
