@@ -42,6 +42,18 @@ export function PeopleView({
     return people.filter((p) => tab === 'all' ? true : tab === 'Jury Coordinators' ? p.group === 'Jury Coordinators' : p.directoryType === tab);
   }, [people, tab]);
 
+  const trackGroups = useMemo(() => {
+    if (tab !== 'Judge') return [{ track: '', members: filtered }];
+    const grouped = new Map<string, DirectoryPersonDoc[]>();
+    filtered.forEach((person) => {
+      const track = person.category?.trim() || 'Unassigned Track';
+      const members = grouped.get(track) || [];
+      members.push(person);
+      grouped.set(track, members);
+    });
+    return [...grouped.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([track, members]) => ({ track, members }));
+  }, [filtered, tab]);
+
   const openCreate = () => {
     const defaultType = tab === 'all' || tab === 'Jury Coordinators' ? 'Judge' : tab;
     setEditingId(undefined);
@@ -185,7 +197,9 @@ export function PeopleView({
 
       {/* Mobile Touch Cards */}
       <div className="space-y-3 md:hidden">
-        {filtered.map((person) => (
+        {trackGroups.flatMap(({ track, members }) => [
+          ...(track ? [<div key={'track-' + track} className="rounded-lg border border-[#3B6249]/20 bg-[#3B6249]/5 px-4 py-2 text-xs font-semibold text-[#3B6249] dark:text-[#8DBB9B]">{track} · {members.length} judge(s)</div>] : []),
+          ...members.map((person) => (
           <div
             key={person.id}
             className="rounded-xl border border-[rgba(26,23,21,0.1)] bg-white p-4 dark:border-[rgba(245,241,235,0.1)] dark:bg-[#1E1A17]"
@@ -255,7 +269,8 @@ export function PeopleView({
               )}
             </div>
           </div>
-        ))}
+        )),
+        ])}
         {filtered.length === 0 && (
           <div className="rounded-xl border border-[rgba(26,23,21,0.1)] bg-white p-10 text-center text-xs text-[#6B5E53] dark:border-[rgba(245,241,235,0.1)] dark:bg-[#1E1A17] dark:text-[#A89B8E]">
             No directory members found.
@@ -277,7 +292,9 @@ export function PeopleView({
               </tr>
             </thead>
             <tbody className="divide-y divide-[rgba(26,23,21,0.07)] dark:divide-[rgba(245,241,235,0.08)]">
-              {filtered.map((person) => (
+              {trackGroups.flatMap(({ track, members }) => [
+                ...(track ? [<tr key={'track-' + track} className="bg-[#3B6249]/5 dark:bg-[#3B6249]/10"><td colSpan={5} className="px-4 py-2 font-semibold text-[#3B6249] dark:text-[#8DBB9B]">{track} · {members.length} judge(s)</td></tr>] : []),
+                ...members.map((person) => (
                 <tr key={person.id} className="hover:bg-[#FAF8F5] dark:hover:bg-[#27211D]/60">
                   <td className="px-4 py-3.5 align-top">
                     <div className="font-mono-num font-semibold text-[#1A1715] dark:text-[#F5F1EB]">
@@ -336,7 +353,8 @@ export function PeopleView({
                     </div>
                   </td>
                 </tr>
-              ))}
+              )),
+              ])}
               {filtered.length === 0 && (
                 <tr>
                   <td colSpan={5} className="px-4 py-10 text-center text-[#6B5E53] dark:text-[#A89B8E]">
