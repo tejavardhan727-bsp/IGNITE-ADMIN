@@ -532,7 +532,7 @@ export function TeamDetailsView({
       <div className="flex flex-col justify-between gap-4 border-b border-[rgba(26,23,21,0.1)] pb-5 sm:flex-row sm:items-end dark:border-[rgba(245,241,235,0.1)]">
         <div>
           <p className="text-xs font-medium text-[#7C5A43] dark:text-[#C49A7B]">
-            On-Site Registration Desk · Check-In &amp; Member Entry
+            Final Check-In Desk · Participant Verification
           </p>
           <h2 className="mt-1 font-display text-2xl font-semibold tracking-tight">
             Registration Area
@@ -545,7 +545,7 @@ export function TeamDetailsView({
             <span className="font-mono-num font-semibold text-[#1A1715] dark:text-[#F5F1EB]">
               {totalMembersCount}
             </span>{' '}
-            registered participants · Enter member details, verify IDs, and confirm check-in
+            registered participants · verify participant details and complete final check-in
           </p>
         </div>
 
