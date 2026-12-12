@@ -14,7 +14,6 @@ import {
   QrCode,
   Sun,
   UserCheck,
-  UserCog,
   Users,
   UtensilsCrossed,
   X,
@@ -24,7 +23,6 @@ import { useAdminData } from './hooks/useAdminData';
 import { OverviewView } from './components/views/OverviewView';
 import { TimelineView } from './components/views/TimelineView';
 import { TeamDetailsView } from './components/views/TeamDetailsView';
-import { AssignedCoordinatorView } from './components/views/AssignedVolunteerView';
 import { PitchingView } from './components/views/PitchingView';
 import { CouponsView } from './components/views/CouponsView';
 import { FoodCouponAdminView } from './components/views/FoodCouponAdminView';
@@ -50,7 +48,6 @@ const NAV_GROUPS: NavGroup[] = [
       { id: 'overview', label: 'Overview', icon: LayoutDashboard },
       { id: 'timeline', label: 'Event Timeline', icon: CalendarClock },
       { id: 'registration', label: 'Registration Area', icon: ClipboardCheck },
-      { id: 'assigned-volunteers', label: 'Jury Coordinators', icon: UserCog },
       { id: 'pitching', label: 'Pitching Slots', icon: Mic2 },
       { id: 'coupons', label: 'Food Coupons', icon: UtensilsCrossed },
     ],
@@ -75,7 +72,6 @@ const SECTION_LABELS: Record<NavSection, string> = {
   overview: 'Overview',
   timeline: 'Event Timeline',
   registration: 'Registration Area',
-  'assigned-volunteers': 'Jury Coordinators',
   pitching: 'Pitching Slots',
   coupons: 'Food Coupons',
   announcements: 'Announcements',
@@ -85,7 +81,6 @@ const SECTION_LABELS: Record<NavSection, string> = {
 };
 
 const MORE_SECTIONS = new Set<NavSection>([
-  'assigned-volunteers',
   'pitching',
   'announcements',
   'people',
@@ -440,15 +435,6 @@ export default function App() {
               onSaveTeam={data.saveTeam}
               onToggleCheckIn={data.toggleTeamCheckIn}
               onDeleteTeam={data.deleteTeam}
-            />
-          )}
-
-          {activeSection === 'assigned-volunteers' && (
-            <AssignedCoordinatorView
-              people={data.people}
-              teams={data.teams}
-              onSavePerson={data.savePerson}
-              onDeletePerson={data.deletePerson}
             />
           )}
 
