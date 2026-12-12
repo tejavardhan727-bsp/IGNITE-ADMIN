@@ -32,23 +32,23 @@ export function PeopleView({
   onSavePerson,
   onDeletePerson,
 }: PeopleViewProps) {
-  const [tab, setTab] = useState<'all' | 'Judge' | 'Coordinator' | 'Organiser'>('all');
+  const [tab, setTab] = useState<'all' | 'Judge' | 'Jury Coordinators' | 'Organiser'>('all');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | undefined>(undefined);
   const [form, setForm] = useState<Omit<DirectoryPersonDoc, 'id'>>(EMPTY_PERSON);
   const [saving, setSaving] = useState(false);
 
   const filtered = useMemo(() => {
-    return people.filter((p) => (tab === 'all' ? true : p.directoryType === tab));
+    return people.filter((p) => tab === 'all' ? true : tab === 'Jury Coordinators' ? p.group === 'Jury Coordinators' : p.directoryType === tab);
   }, [people, tab]);
 
   const openCreate = () => {
-    const defaultType = tab === 'all' ? 'Judge' : tab;
+    const defaultType = tab === 'all' || tab === 'Jury Coordinators' ? 'Judge' : tab;
     setEditingId(undefined);
     setForm({
       ...EMPTY_PERSON,
       directoryType: defaultType,
-      group: defaultType === 'Judge' ? 'Jury' : defaultType === 'Coordinator' ? 'Coordinator' : 'Organising Team',
+      group: tab === 'Jury Coordinators' ? 'Jury Coordinators' : defaultType === 'Judge' ? 'Jury' : 'Organising Team',
     });
     setModalOpen(true);
   };
@@ -125,7 +125,7 @@ export function PeopleView({
           </h2>
           <p className="mt-0.5 text-xs text-[#6B5E53] dark:text-[#A89B8E]">
             {people.filter((p) => p.directoryType === 'Judge').length} judges ·{' '}
-            {people.filter((p) => p.directoryType === 'Coordinator').length} coordinators ·{' '}
+            {people.filter((p) => p.group === 'Jury Coordinators').length} coordinators ·{' '}
             {people.filter((p) => p.directoryType === 'Organiser').length} organising crew
           </p>
         </div>
@@ -162,7 +162,7 @@ export function PeopleView({
           [
             { id: 'all', label: 'All Directory' },
             { id: 'Judge', label: 'Judges Panel' },
-            { id: 'Coordinator', label: 'Jury Coordinators' },
+            { id: 'Jury Coordinators', label: 'Jury Coordinators' },
             { id: 'Organiser', label: 'Organisers' },
           ] as const
         ).map((item) => (
