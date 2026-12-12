@@ -103,7 +103,7 @@ const EMPTY_TEAM: Omit<TeamDoc, 'id'> = {
   memberNames: [],
   memberDetails: [createEmptyMember('Team Leader')],
   assignedPitchSlotId: '',
-  assignedVolunteerId: '',
+  assignedCoordinatorId: '',
 };
 
 function currentStamp(): string {
@@ -142,7 +142,7 @@ export function buildMemberExportRows(teams: TeamDoc[]) {
         memberIdVerified: team.idCardsVerified ? 'Yes' : 'No',
         memberPresent: team.checkedIn ? 'Yes' : 'No',
         assignedPitchSlotId: team.assignedPitchSlotId,
-        assignedVolunteerId: team.assignedVolunteerId,
+        assignedCoordinatorId: team.assignedCoordinatorId,
         registrationNotes: team.registrationNotes || '',
       });
       return;
@@ -171,7 +171,7 @@ export function buildMemberExportRows(teams: TeamDoc[]) {
         memberIdVerified: member.idVerified ? 'Yes' : 'No',
         memberPresent: member.checkedIn ? 'Yes' : 'No',
         assignedPitchSlotId: team.assignedPitchSlotId,
-        assignedVolunteerId: team.assignedVolunteerId,
+        assignedCoordinatorId: team.assignedCoordinatorId,
         registrationNotes: team.registrationNotes || '',
       });
     });
@@ -201,7 +201,7 @@ export const MEMBER_EXPORT_HEADERS = [
   { key: 'memberIdVerified', label: 'Member ID Verified' },
   { key: 'memberPresent', label: 'Member Present' },
   { key: 'assignedPitchSlotId', label: 'Pitch Slot' },
-  { key: 'assignedVolunteerId', label: 'Assigned Volunteer' },
+  { key: 'assignedCoordinatorId', label: 'Jury Coordinator' },
   { key: 'registrationNotes', label: 'Registration Notes' },
 ] as const;
 
@@ -242,8 +242,8 @@ export function TeamDetailsView({
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  const volunteers = useMemo(
-    () => people.filter((p) => p.directoryType === 'Volunteer'),
+  const coordinators = useMemo(
+    () => people.filter((p) => p.group === 'Jury Coordinators'),
     [people],
   );
 
@@ -708,7 +708,7 @@ export function TeamDetailsView({
                 No teams in registration queue
               </p>
               <p className="mt-1 text-xs text-[#6B5E53] dark:text-[#A89B8E]">
-                Register a team manually here or upload your finalist roster in Finalist Teams.
+                Register a team manually here or manage the confirmed finalist roster here.
               </p>
               <button
                 type="button"
@@ -1102,7 +1102,7 @@ export function TeamDetailsView({
               {/* Section 3: Project, Assignments & Desk Notes */}
               <div className="rounded-2xl border border-[rgba(26,23,21,0.1)] bg-white p-5 sm:p-6 dark:border-[rgba(245,241,235,0.1)] dark:bg-[#1E1A17]">
                 <h4 className="font-display text-sm font-semibold text-[#1A1715] dark:text-[#F5F1EB]">
-                  3. Project, Stage Slot, Volunteer &amp; Desk Remarks
+                  3. Project, Stage Slot, Coordinator &amp; Desk Remarks
                 </h4>
                 <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div className="sm:col-span-2">
@@ -1144,17 +1144,17 @@ export function TeamDetailsView({
                     </datalist>
                   </div>
                   <div>
-                    <label className={LABEL_CLASS}>Assigned Volunteer ID</label>
+                    <label className={LABEL_CLASS}>Jury Coordinator ID</label>
                     <input
-                      list="reg-volunteer-options"
+                      list="reg-coordinator-options"
                       maxLength={32}
-                      value={form.assignedVolunteerId}
-                      onChange={(e) => updateField('assignedVolunteerId', e.target.value)}
+                      value={form.assignedCoordinatorId}
+                      onChange={(e) => updateField('assignedCoordinatorId', e.target.value)}
                       placeholder="IGN2-VOL-001"
                       className={`${INPUT_CLASS} font-mono-num`}
                     />
-                    <datalist id="reg-volunteer-options">
-                      {volunteers.map((v) => (
+                    <datalist id="reg-coordinator-options">
+                      {coordinators.map((v) => (
                         <option key={v.id} value={v.code || v.name}>
                           {v.name} {v.phone ? `· ${v.phone}` : ''}
                         </option>
