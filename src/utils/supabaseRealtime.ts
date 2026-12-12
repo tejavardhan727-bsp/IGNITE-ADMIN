@@ -3,6 +3,7 @@ export function subscribeSupabaseChanges(
   apiKey: string,
   tables: string[],
   onChange: () => void,
+  accessToken: string = apiKey,
 ): () => void {
   let socket: WebSocket | null = null;
   let heartbeat: number | undefined;
@@ -35,7 +36,7 @@ export function subscribeSupabaseChanges(
               presence: { key: '' },
               postgres_changes: [{ event: '*', schema: 'public', table }],
             },
-            access_token: apiKey,
+            access_token: accessToken,
           },
           ref,
           join_ref: ref,
