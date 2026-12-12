@@ -187,6 +187,10 @@ export const FoodCouponAdminView: React.FC<{ openScannerToken?: number }> = ({ o
           onDecoded,
           () => {},
         );
+        if (disposed && scanner.isScanning) {
+          await scanner.stop();
+          scanner.clear();
+        }
       } catch (error) {
         if (disposed) return;
         const detail = error instanceof Error ? error.message : String(error);
