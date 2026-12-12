@@ -407,8 +407,8 @@ export function TeamDetailsView({
         ...form,
         checkedIn: nextCheckedIn,
         checkedInAt: confirmCheckInNow
-          ? form.checkedInAt || currentStamp()
-          : form.checkedInAt || '',
+          ? new Date().toISOString()
+          : form.checkedIn ? form.checkedInAt : '',
         idCardsVerified: confirmCheckInNow ? true : form.idCardsVerified,
         registrationStatus: nextStatus,
         leaderName: form.leaderName.trim() || primaryLeader?.name || '',
@@ -762,7 +762,7 @@ export function TeamDetailsView({
                           className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[rgba(26,23,21,0.14)] px-3.5 text-xs font-medium text-[#6B5E53] transition-colors hover:bg-[#F3EFEA] whitespace-nowrap dark:border-[rgba(245,241,235,0.14)] dark:text-[#A89B8E] dark:hover:bg-[#27211D]"
                         >
                           <RotateCcw className="h-3.5 w-3.5" />
-                          <span>Revert Check-In</span>
+                          <span>Revoke Check-In</span>
                         </button>
                       )
                     )}
