@@ -40,12 +40,12 @@ const EMPTY_VOLUNTEER: Omit<DirectoryPersonDoc, 'id'> = {
   notes: '',
 };
 
-export function AssignedVolunteerView({
+export function AssignedCoordinatorView({
   people,
   teams,
   onSavePerson,
   onDeletePerson,
-}: AssignedVolunteerViewProps) {
+}: AssignedCoordinatorViewProps) {
   const coordinators = useMemo(
     () => people.filter((p) => p.group === 'Jury Coordinators'),
     [people],
@@ -94,7 +94,7 @@ export function AssignedVolunteerView({
   useEffect(() => {
     if (creatingNew) return;
     if (activeCoordinator) {
-      const { id: _id, ...rest } = activeVolunteer;
+      const { id: _id, ...rest } = activeCoordinator;
       setForm({
         ...EMPTY_VOLUNTEER,
         ...rest,
@@ -128,8 +128,8 @@ export function AssignedVolunteerView({
     setDirty(true);
   };
 
-  const startNewVolunteer = () => {
-    const nextNum = String(volunteers.length + 1).padStart(3, '0');
+  const startNewCoordinator = () => {
+    const nextNum = String(coordinators.length + 1).padStart(3, '0');
     setCreatingNew(true);
     setConfirmDelete(false);
     setForm({
@@ -139,7 +139,7 @@ export function AssignedVolunteerView({
     setDirty(true);
   };
 
-  const selectVolunteer = (id: string) => {
+  const selectCoordinator = (id: string) => {
     setCreatingNew(false);
     setConfirmDelete(false);
     setSelectedId(id);
@@ -150,8 +150,8 @@ export function AssignedVolunteerView({
       setCreatingNew(false);
       return;
     }
-    if (activeVolunteer) {
-      const { id: _id, ...rest } = activeVolunteer;
+    if (activeCoordinator) {
+      const { id: _id, ...rest } = activeCoordinator;
       setForm({
         ...EMPTY_VOLUNTEER,
         ...rest,
@@ -169,33 +169,33 @@ export function AssignedVolunteerView({
       await onSavePerson(
         {
           ...form,
-          directoryType: 'Volunteer',
+          directoryType: 'Organiser',
           group: 'Jury Coordinators',
         },
-        creatingNew ? undefined : activeVolunteer?.id,
+        creatingNew ? undefined : activeCoordinator?.id,
       );
       setDirty(false);
       if (creatingNew) setCreatingNew(false);
     } catch (error) {
-      setSaveError(error instanceof Error ? error.message : 'The volunteer could not be saved. Please try again.');
+      setSaveError(error instanceof Error ? error.message : 'The coordinator could not be saved. Please try again.');
     } finally {
       setSaving(false);
     }
   };
 
   const handleDelete = async () => {
-    if (!activeVolunteer) return;
+    if (!activeCoordinator) return;
     setSaveError(null);
     try {
-      await onDeletePerson(activeVolunteer);
+      await onDeletePerson(activeCoordinator);
       setConfirmDelete(false);
       setSelectedId(null);
     } catch (error) {
-      setSaveError(error instanceof Error ? error.message : 'The volunteer could not be deleted. Please try again.');
+      setSaveError(error instanceof Error ? error.message : 'The coordinator could not be deleted. Please try again.');
     }
   };
 
-  const volunteerExportColumns = [
+  const coordinatorExportColumns = [
     { key: 'code', label: 'Coordinator ID' },
     { key: 'name', label: 'Full Name' },
     { key: 'usnOrId', label: 'USN / Roll No' },
@@ -210,12 +210,12 @@ export function AssignedVolunteerView({
     { key: 'shiftWindow', label: 'Shift Window' },
     { key: 'assignedTeamId', label: 'Assigned Team ID' },
     { key: 'assignedTeamName', label: 'Assigned Team Name' },
-    { key: 'priority', label: 'Lead Volunteer' },
+    { key: 'priority', label: 'Lead Coordinator' },
     { key: 'notes', label: 'Notes' },
   ] as const;
 
-  const volunteerExportRows = () =>
-    volunteers.map((v) => ({
+  const coordinatorExportRows = () =>
+    coordinators.map((v) => ({
       ...v,
       usnOrId: v.usnOrId || '',
       shiftWindow: v.shiftWindow || '',
@@ -224,20 +224,20 @@ export function AssignedVolunteerView({
       priority: v.priority ? 'Yes' : 'No',
     }));
 
-  const handleExportVolunteersExcel = () => {
+  const handleExportCoordinatorsExcel = () => {
     downloadExcel(
-      'ignite2-assigned-volunteers.xlsx',
+      'ignite2-assigned-coordinators.xlsx',
       'Jury Coordinators',
-      volunteerExportColumns,
-      volunteerExportRows(),
+      coordinatorExportColumns,
+      coordinatorExportRows(),
     );
   };
 
-  const handleExportVolunteersPdf = () => {
+  const handleExportCoordinatorsPdf = () => {
     downloadPdf(
-      'ignite2-assigned-volunteers.pdf',
-      'Assigned Volunteers Roster',
-      `${volunteers.length} volunteers · ${assignedCount} assigned to teams`,
+      'ignite2-assigned-coordinators.pdf',
+      'Assigned Coordinators Roster',
+      `${coordinators.length} coordinators · ${assignedCount} assigned to teams`,
       [
         { key: 'code', label: 'ID' },
         { key: 'name', label: 'Name' },
@@ -249,11 +249,11 @@ export function AssignedVolunteerView({
         { key: 'assignedTeamId', label: 'Team ID' },
         { key: 'assignedTeamName', label: 'Assigned Team' },
       ],
-      volunteerExportRows(),
+      coordinatorExportRows(),
     );
   };
 
-  const assignedCount = volunteers.filter(
+  const assignedCount = coordinators.filter(
     (v) => v.assignedTeamId.trim() || v.assignedTeamName.trim(),
   ).length;
 
@@ -266,17 +266,17 @@ export function AssignedVolunteerView({
             Team Escorts &amp; Floor Coordination
           </p>
           <h2 className="mt-1 font-display text-2xl font-semibold tracking-tight">
-            Assigned Volunteers
+            Assigned Coordinators
           </h2>
           <p className="mt-1 text-xs text-[#6B5E53] dark:text-[#A89B8E]">
-            {volunteers.length} volunteers · {assignedCount} assigned to finalist teams · Edit full contact, duty, station, and team assignment details
+            {coordinators.length} coordinators · {assignedCount} assigned to finalist teams · Edit full contact, duty, station, and team assignment details
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={handleExportVolunteersExcel}
+            onClick={handleExportCoordinatorsExcel}
             className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[rgba(26,23,21,0.14)] bg-white px-3.5 text-xs font-medium text-[#1A1715] transition-colors hover:bg-[#F3EFEA] whitespace-nowrap dark:border-[rgba(245,241,235,0.14)] dark:bg-[#1E1A17] dark:text-[#F5F1EB] dark:hover:bg-[#27211D]"
           >
             <FileSpreadsheet className="h-4 w-4" />
@@ -284,7 +284,7 @@ export function AssignedVolunteerView({
           </button>
           <button
             type="button"
-            onClick={handleExportVolunteersPdf}
+            onClick={handleExportCoordinatorsPdf}
             className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[rgba(26,23,21,0.14)] bg-white px-3.5 text-xs font-medium text-[#1A1715] transition-colors hover:bg-[#F3EFEA] whitespace-nowrap dark:border-[rgba(245,241,235,0.14)] dark:bg-[#1E1A17] dark:text-[#F5F1EB] dark:hover:bg-[#27211D]"
           >
             <FileText className="h-4 w-4" />
@@ -292,41 +292,41 @@ export function AssignedVolunteerView({
           </button>
           <button
             type="button"
-            onClick={startNewVolunteer}
+            onClick={startNewCoordinator}
             className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#231F1D] px-4 text-xs font-medium text-white transition-colors hover:bg-[#3A322E] whitespace-nowrap dark:bg-[#F5F1EB] dark:text-[#161311] dark:hover:bg-[#E5DDD3]"
           >
             <Plus className="h-4 w-4" />
-            <span>Add Volunteer</span>
+            <span>Add Coordinator</span>
           </button>
         </div>
       </div>
 
-      {/* Mobile Volunteer Picker (< lg) */}
+      {/* Mobile Coordinator Picker (< lg) */}
       <div className="space-y-2 lg:hidden">
-        <label htmlFor="mobile-volunteer-select" className={LABEL_CLASS}>
-          Select Volunteer to Edit ({volunteers.length})
+        <label htmlFor="mobile-coordinator-select" className={LABEL_CLASS}>
+          Select Coordinator to Edit ({coordinators.length})
         </label>
         <select
-          id="mobile-volunteer-select"
-          value={creatingNew ? '__new__' : activeVolunteer?.id ?? ''}
+          id="mobile-coordinator-select"
+          value={creatingNew ? '__new__' : activeCoordinator?.id ?? ''}
           onChange={(e) => {
             if (e.target.value === '__new__') {
-              startNewVolunteer();
+              startNewCoordinator();
             } else {
-              selectVolunteer(e.target.value);
+              selectCoordinator(e.target.value);
             }
           }}
           className={INPUT_CLASS}
         >
-          {creatingNew && <option value="__new__">+ New Volunteer (Unsaved)</option>}
-          {volunteers.map((v) => (
+          {creatingNew && <option value="__new__">+ New Coordinator (Unsaved)</option>}
+          {coordinators.map((v) => (
             <option key={v.id} value={v.id}>
               {v.code || 'VOL'} — {v.name}
               {v.assignedTeamName ? ` (${v.assignedTeamName})` : ' (Unassigned)'}
             </option>
           ))}
-          {volunteers.length === 0 && !creatingNew && (
-            <option value="">No volunteers available</option>
+          {coordinators.length === 0 && !creatingNew && (
+            <option value="">No coordinators available</option>
           )}
         </select>
       </div>
@@ -343,7 +343,7 @@ export function AssignedVolunteerView({
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search volunteer, code, team..."
+                  placeholder="Search coordinator, code, team..."
                   className="h-10 w-full rounded-xl border border-[rgba(26,23,21,0.12)] bg-[#FAF8F5] pr-3 pl-9 text-xs text-[#1A1715] placeholder:text-[#6B5E53]/65 focus:border-[#7C5A43] focus:outline-none dark:border-[rgba(245,241,235,0.12)] dark:bg-[#12100E] dark:text-[#F5F1EB] dark:placeholder:text-[#A89B8E]/60"
                 />
               </div>
@@ -374,13 +374,13 @@ export function AssignedVolunteerView({
 
             <div className="max-h-[calc(100vh-17rem)] divide-y divide-[rgba(26,23,21,0.07)] overflow-y-auto dark:divide-[rgba(245,241,235,0.07)]">
               {filtered.map((vol) => {
-                const isSelected = !creatingNew && activeVolunteer?.id === vol.id;
+                const isSelected = !creatingNew && activeCoordinator?.id === vol.id;
                 const hasTeam = Boolean(vol.assignedTeamId || vol.assignedTeamName);
                 return (
                   <button
                     key={vol.id}
                     type="button"
-                    onClick={() => selectVolunteer(vol.id)}
+                    onClick={() => selectCoordinator(vol.id)}
                     className={`w-full px-4 py-3.5 text-left transition-colors ${
                       isSelected
                         ? 'bg-[#F3EFEA] dark:bg-[#27211D]'
@@ -415,30 +415,30 @@ export function AssignedVolunteerView({
               })}
               {filtered.length === 0 && (
                 <div className="p-6 text-center text-xs text-[#6B5E53] dark:text-[#A89B8E]">
-                  No volunteers match your search.
+                  No coordinators match your search.
                 </div>
               )}
             </div>
           </div>
         </aside>
 
-        {/* Right Full Volunteer Details Editor */}
+        {/* Right Full Coordinator Details Editor */}
         <section className="lg:col-span-8">
-          {!activeVolunteer && !creatingNew ? (
+          {!activeCoordinator && !creatingNew ? (
             <div className="rounded-2xl border border-[rgba(26,23,21,0.1)] bg-white p-10 text-center dark:border-[rgba(245,241,235,0.1)] dark:bg-[#1E1A17]">
               <p className="font-display text-base font-semibold text-[#1A1715] dark:text-[#F5F1EB]">
                 No assigned coordinators yet
               </p>
               <p className="mt-1 text-xs text-[#6B5E53] dark:text-[#A89B8E]">
-                Add your first volunteer to manage their contact info, station, shift, and team assignment.
+                Add your first coordinator to manage their contact info, station, shift, and team assignment.
               </p>
               <button
                 type="button"
-                onClick={startNewVolunteer}
+                onClick={startNewCoordinator}
                 className="mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#231F1D] px-4 text-xs font-medium text-white hover:bg-[#3A322E] dark:bg-[#F5F1EB] dark:text-[#161311]"
               >
                 <Plus className="h-4 w-4" />
-                <span>Add Volunteer</span>
+                <span>Add Coordinator</span>
               </button>
             </div>
           ) : (
@@ -475,24 +475,24 @@ export function AssignedVolunteerView({
                     )}
                   </div>
                   <h3 className="mt-1 truncate font-display text-lg font-semibold text-[#1A1715] dark:text-[#F5F1EB]">
-                    {creatingNew ? form.name || 'New Assigned Volunteer' : form.name}
+                    {creatingNew ? form.name || 'New Assigned Coordinator' : form.name}
                   </h3>
                 </div>
                 {form.priority && (
                   <span className="shrink-0 text-xs font-medium text-[#A62626] dark:text-[#C94A4A]">
-                    Lead Volunteer
+                    Lead Coordinator
                   </span>
                 )}
               </div>
 
-              {/* Section 1: Volunteer Identity & Academic Info */}
+              {/* Section 1: Coordinator Identity & Academic Info */}
               <div className="rounded-2xl border border-[rgba(26,23,21,0.1)] bg-white p-5 sm:p-6 dark:border-[rgba(245,241,235,0.1)] dark:bg-[#1E1A17]">
                 <h4 className="font-display text-sm font-semibold text-[#1A1715] dark:text-[#F5F1EB]">
-                  1. Volunteer Identity &amp; Role
+                  1. Coordinator Identity &amp; Role
                 </h4>
                 <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
-                    <label className={LABEL_CLASS}>Volunteer ID / Badge Code</label>
+                    <label className={LABEL_CLASS}>Coordinator ID / Badge Code</label>
                     <input
                       required
                       maxLength={32}
@@ -529,7 +529,7 @@ export function AssignedVolunteerView({
                       maxLength={140}
                       value={form.roleTitle}
                       onChange={(e) => updateField('roleTitle', e.target.value)}
-                      placeholder="Assigned Team Volunteer"
+                      placeholder="Assigned Team Coordinator"
                       className={INPUT_CLASS}
                     />
                   </div>
@@ -544,12 +544,12 @@ export function AssignedVolunteerView({
                     />
                   </div>
                   <div>
-                    <label className={LABEL_CLASS}>Volunteer Group / Wing</label>
+                    <label className={LABEL_CLASS}>Coordinator Group / Wing</label>
                     <input
                       maxLength={40}
                       value={form.group}
                       onChange={(e) => updateField('group', e.target.value)}
-                      placeholder="Volunteer"
+                      placeholder="Coordinator"
                       className={INPUT_CLASS}
                     />
                   </div>
@@ -598,7 +598,7 @@ export function AssignedVolunteerView({
                       maxLength={160}
                       value={form.email}
                       onChange={(e) => updateField('email', e.target.value)}
-                      placeholder="volunteer@pesce.ac.in"
+                      placeholder="coordinator@pesce.ac.in"
                       className={INPUT_CLASS}
                     />
                   </div>
@@ -642,7 +642,7 @@ export function AssignedVolunteerView({
                     onChange={(e) => updateField('priority', e.target.checked)}
                     className="h-4 w-4 rounded border-[rgba(26,23,21,0.25)] accent-[#231F1D] dark:accent-[#C49A7B]"
                   />
-                  <span>Mark as Lead / Priority Floor Volunteer</span>
+                  <span>Mark as Lead / Priority Floor Coordinator</span>
                 </label>
               </div>
 
@@ -708,11 +708,11 @@ export function AssignedVolunteerView({
               {/* Action Footer */}
               <div className="flex flex-col-reverse justify-between gap-3 rounded-2xl border border-[rgba(26,23,21,0.1)] bg-white p-4 sm:flex-row sm:items-center dark:border-[rgba(245,241,235,0.1)] dark:bg-[#1E1A17]">
                 <div>
-                  {activeVolunteer && !creatingNew && (
+                  {activeCoordinator && !creatingNew && (
                     confirmDelete ? (
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-medium text-[#A62626] dark:text-[#C94A4A]">
-                          Remove volunteer?
+                          Remove coordinator?
                         </span>
                         <button
                           type="button"
@@ -736,7 +736,7 @@ export function AssignedVolunteerView({
                         className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3 text-xs font-medium text-[#A62626] transition-colors hover:bg-[#A62626]/10 dark:text-[#C94A4A]"
                       >
                         <Trash2 className="h-4 w-4" />
-                        <span>Delete Volunteer</span>
+                        <span>Delete Coordinator</span>
                       </button>
                     )
                   )}
@@ -762,8 +762,8 @@ export function AssignedVolunteerView({
                       {saving
                         ? 'Saving...'
                         : creatingNew
-                          ? 'Add Volunteer'
-                          : 'Save Volunteer Details'}
+                          ? 'Add Coordinator'
+                          : 'Save Coordinator Details'}
                     </span>
                   </button>
                 </div>
