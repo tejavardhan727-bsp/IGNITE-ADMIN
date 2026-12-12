@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { subscribeSupabaseChanges } from '../utils/supabaseRealtime';
 import {
   DEFAULT_EVENT_CONFIG,
   OFFICIAL_AGENDA_TIMELINE,
@@ -439,7 +440,9 @@ export function useAdminData() {
       }
     };
     void loadFinalists();
-    return () => { cancelled = true; };
+    const unsubscribe = subscribeSupabaseChanges(SUPABASE_URL, SUPABASE_KEY, ['finalist_teams', 'finalist_members'], () => void loadFinalists());
+    const fallback = window.setInterval(() => void loadFinalists(), 30000);
+    return () => { cancelled = true; unsubscribe(); window.clearInterval(fallback); };
   }, [notify]);
 
 
@@ -469,16 +472,20 @@ export function useAdminData() {
           initialized.add(row.module);
         });
         if (cancelled) return;
-        setState((prev) => ({
-          ...prev,
-          timeline: initialized.has('timeline') ? (grouped.get('timeline') || []) as TimelineDoc[] : prev.timeline,
-          pitchingSlots: initialized.has('pitchingSlots') ? (grouped.get('pitchingSlots') || []) as PitchingSlotDoc[] : prev.pitchingSlots,
-          foodCoupons: initialized.has('foodCoupons') ? (grouped.get('foodCoupons') || []) as FoodCouponDoc[] : prev.foodCoupons,
-          announcements: initialized.has('announcements') ? (grouped.get('announcements') || []) as AnnouncementDoc[] : prev.announcements,
-          people: initialized.has('people') ? (grouped.get('people') || []) as DirectoryPersonDoc[] : prev.people,
-          helpDesk: initialized.has('helpDesk') ? (grouped.get('helpDesk') || []) as HelpDeskDoc[] : prev.helpDesk,
-          eventConfig: grouped.get('eventConfig')?.[0] ? { ...DEFAULT_EVENT_CONFIG, ...grouped.get('eventConfig')?.[0] } : prev.eventConfig,
-        }));
+        setState((prev) => {
+          const next = {
+            ...prev,
+            timeline: initialized.has('timeline') ? (grouped.get('timeline') || []) as TimelineDoc[] : prev.timeline,
+            pitchingSlots: initialized.has('pitchingSlots') ? (grouped.get('pitchingSlots') || []) as PitchingSlotDoc[] : prev.pitchingSlots,
+            foodCoupons: initialized.has('foodCoupons') ? (grouped.get('foodCoupons') || []) as FoodCouponDoc[] : prev.foodCoupons,
+            announcements: initialized.has('announcements') ? (grouped.get('announcements') || []) as AnnouncementDoc[] : prev.announcements,
+            people: initialized.has('people') ? (grouped.get('people') || []) as DirectoryPersonDoc[] : prev.people,
+            helpDesk: initialized.has('helpDesk') ? (grouped.get('helpDesk') || []) as HelpDeskDoc[] : prev.helpDesk,
+            eventConfig: grouped.get('eventConfig')?.[0] ? { ...DEFAULT_EVENT_CONFIG, ...grouped.get('eventConfig')?.[0] } : prev.eventConfig,
+          };
+          const keys: Array<keyof LocalPortalState> = ['timeline', 'pitchingSlots', 'foodCoupons', 'announcements', 'people', 'helpDesk', 'eventConfig'];
+          return keys.every((key) => JSON.stringify(prev[key]) === JSON.stringify(next[key])) ? prev : next;
+        });
       } catch (error) {
         if (!cancelled) notify(error instanceof Error ? error.message : 'Could not load shared admin records.');
       } finally {
@@ -486,7 +493,9 @@ export function useAdminData() {
       }
     };
     void loadRecords();
-    return () => { cancelled = true; };
+    const unsubscribe = subscribeSupabaseChanges(SUPABASE_URL, SUPABASE_KEY, ['admin_records'], () => void loadRecords());
+    const fallback = window.setInterval(() => void loadRecords(), 30000);
+    return () => { cancelled = true; unsubscribe(); window.clearInterval(fallback); };
   }, [notify]);
 
   // Persist all admin-managed modules to the shared database (not just this browser).
