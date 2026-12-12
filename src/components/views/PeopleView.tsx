@@ -32,7 +32,7 @@ export function PeopleView({
   onSavePerson,
   onDeletePerson,
 }: PeopleViewProps) {
-  const [tab, setTab] = useState<'all' | 'Judge' | 'Volunteer' | 'Organiser'>('all');
+  const [tab, setTab] = useState<'all' | 'Judge' | 'Coordinator' | 'Organiser'>('all');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | undefined>(undefined);
   const [form, setForm] = useState<Omit<DirectoryPersonDoc, 'id'>>(EMPTY_PERSON);
@@ -48,7 +48,7 @@ export function PeopleView({
     setForm({
       ...EMPTY_PERSON,
       directoryType: defaultType,
-      group: defaultType === 'Judge' ? 'Jury' : defaultType === 'Volunteer' ? 'Volunteer' : 'Organising Team',
+      group: defaultType === 'Judge' ? 'Jury' : defaultType === 'Coordinator' ? 'Coordinator' : 'Organising Team',
     });
     setModalOpen(true);
   };
@@ -99,7 +99,7 @@ export function PeopleView({
 
   const handleExportExcel = () => {
     downloadExcel(
-      'ignite2-judges-volunteers-staff.xlsx',
+      'ignite2-judges-coordinators-staff.xlsx',
       'Judges & Staff',
       peopleExcelCols,
       filtered.map((p) => ({ ...p, linkedin: p.linkedin || '' })),
@@ -108,8 +108,8 @@ export function PeopleView({
 
   const handleExportPdf = () => {
     downloadPdf(
-      'ignite2-judges-volunteers-staff.pdf',
-      'Judges, Volunteers & Organising Crew',
+      'ignite2-judges-coordinators-staff.pdf',
+      'Judges, Jury Coordinators & Organising Crew',
       `${filtered.length} personnel record(s)`,
       peoplePdfCols,
       filtered.map((p) => ({ ...p })),
@@ -121,11 +121,11 @@ export function PeopleView({
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <h2 className="font-display text-xl font-semibold tracking-tight">
-            Judges, Volunteers &amp; Organising Crew
+            Judges, Jury Coordinators &amp; Organising Crew
           </h2>
           <p className="mt-0.5 text-xs text-[#6B5E53] dark:text-[#A89B8E]">
             {people.filter((p) => p.directoryType === 'Judge').length} judges ·{' '}
-            {people.filter((p) => p.directoryType === 'Volunteer').length} volunteers ·{' '}
+            {people.filter((p) => p.directoryType === 'Coordinator').length} coordinators ·{' '}
             {people.filter((p) => p.directoryType === 'Organiser').length} organising crew
           </p>
         </div>
@@ -162,7 +162,7 @@ export function PeopleView({
           [
             { id: 'all', label: 'All Directory' },
             { id: 'Judge', label: 'Judges Panel' },
-            { id: 'Volunteer', label: 'Volunteers' },
+            { id: 'Coordinator', label: 'Jury Coordinators' },
             { id: 'Organiser', label: 'Organisers' },
           ] as const
         ).map((item) => (
@@ -365,7 +365,7 @@ export function PeopleView({
                 className={INPUT_CLASS}
               >
                 <option value="Judge">Judge</option>
-                <option value="Volunteer">Volunteer</option>
+                <option value="Coordinator">Coordinator</option>
                 <option value="Organiser">Organiser</option>
               </select>
             </div>
@@ -445,7 +445,7 @@ export function PeopleView({
                 className={INPUT_CLASS}
               />
             </div>
-            {form.directoryType === 'Volunteer' && (
+            {form.directoryType === 'Coordinator' && (
               <>
                 <div>
                   <label className={LABEL_CLASS}>Assigned Team ID</label>
