@@ -23,7 +23,6 @@ import { useTheme } from './context/ThemeContext';
 import { useAdminData } from './hooks/useAdminData';
 import { OverviewView } from './components/views/OverviewView';
 import { TimelineView } from './components/views/TimelineView';
-import { TeamsView } from './components/views/TeamsView';
 import { TeamDetailsView } from './components/views/TeamDetailsView';
 import { AssignedVolunteerView } from './components/views/AssignedVolunteerView';
 import { PitchingView } from './components/views/PitchingView';
@@ -51,7 +50,6 @@ const NAV_GROUPS: NavGroup[] = [
       { id: 'overview', label: 'Overview', icon: LayoutDashboard },
       { id: 'timeline', label: 'Event Timeline', icon: CalendarClock },
       { id: 'registration', label: 'Registration Area', icon: ClipboardCheck },
-      { id: 'teams', label: 'Finalist Teams', icon: Users },
       { id: 'assigned-volunteers', label: 'Assigned Volunteers', icon: UserCog },
       { id: 'pitching', label: 'Pitching Slots', icon: Mic2 },
       { id: 'coupons', label: 'Food Coupons', icon: UtensilsCrossed },
@@ -77,7 +75,6 @@ const SECTION_LABELS: Record<NavSection, string> = {
   overview: 'Overview',
   timeline: 'Event Timeline',
   registration: 'Registration Area',
-  teams: 'Finalist Teams',
   'assigned-volunteers': 'Assigned Volunteers',
   pitching: 'Pitching Slots',
   coupons: 'Food Coupons',
@@ -88,7 +85,6 @@ const SECTION_LABELS: Record<NavSection, string> = {
 };
 
 const MORE_SECTIONS = new Set<NavSection>([
-  'teams',
   'assigned-volunteers',
   'pitching',
   'announcements',
@@ -432,16 +428,6 @@ export default function App() {
             />
           )}
 
-          {activeSection === 'teams' && (
-            <TeamsView
-              teams={data.teams}
-              onSaveTeam={data.saveTeam}
-              onImportTeams={data.importTeamsBulk}
-              onToggleCheckIn={data.toggleTeamCheckIn}
-              onDeleteTeam={data.deleteTeam}
-              onOpenDetails={openTeamDetails}
-            />
-          )}
 
           {activeSection === 'registration' && (
             <TeamDetailsView
