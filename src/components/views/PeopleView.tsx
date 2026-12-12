@@ -135,7 +135,7 @@ export function PeopleView({
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <h2 className="font-display text-xl font-semibold tracking-tight">
-            Judges, Jury Coordinators &amp; Organising Crew
+            Judges, Volunteers &amp; Organising Crew
           </h2>
           <p className="mt-0.5 text-xs text-[#6B5E53] dark:text-[#A89B8E]">
             {people.filter((p) => p.directoryType === 'Judge').length} judges ·{' '}
