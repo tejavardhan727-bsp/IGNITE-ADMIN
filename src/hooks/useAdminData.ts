@@ -692,6 +692,25 @@ export function useAdminData() {
     [notify],
   );
 
+  const confirmTeamCheckIn = useCallback(
+    async (team: TeamDoc) => {
+      if (team.checkedIn) return;
+      await updateFinalistTeamCheckIn(team, true, 'Confirmed Finalist');
+      const checkedInAt = new Date().toISOString();
+      setState((prev) => ({
+        ...prev,
+        teams: prev.teams.map((t) => t.id === team.id
+          ? { ...t, checkedIn: true, checkedInAt, registrationStatus: 'Confirmed Finalist', idCardsVerified: true,
+              memberDetails: t.memberDetails?.map((member) => ({ ...member, checkedIn: true, idVerified: true })) }
+          : t),
+        auditLogs: appendAudit(prev.auditLogs, 'Registration', 'Confirm Check-In', team.teamName,
+          `Confirmed final check-in for ${team.teamId}.`),
+      }));
+      notify(`${team.teamName}: Final check-in confirmed.`);
+    },
+    [notify],
+  );
+
   const toggleTeamCheckIn = useCallback(
     async (team: TeamDoc) => {
       const nextCheckedIn = !team.checkedIn;
@@ -1235,6 +1254,7 @@ export function useAdminData() {
     saveTeam,
     importTeamsBulk,
     toggleTeamCheckIn,
+    confirmTeamCheckIn,
     deleteTeam,
     saveTimelineEvent,
     updateTimelineStatus,
