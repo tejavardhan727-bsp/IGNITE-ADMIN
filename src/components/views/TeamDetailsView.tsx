@@ -33,6 +33,7 @@ interface TeamDetailsViewProps {
   onSelectTeam: (id: string | null) => void;
   onSaveTeam: (team: Omit<TeamDoc, 'id'>, existingId?: string) => Promise<void>;
   onToggleCheckIn: (team: TeamDoc) => Promise<void>;
+  onConfirmCheckIn: (team: TeamDoc) => Promise<void>;
   onDeleteTeam: (team: TeamDoc) => Promise<void>;
 }
 
@@ -229,6 +230,7 @@ export function TeamDetailsView({
   onSelectTeam,
   onSaveTeam,
   onToggleCheckIn,
+  onConfirmCheckIn,
   onDeleteTeam,
 }: TeamDetailsViewProps) {
   const [search, setSearch] = useState('');
@@ -459,6 +461,18 @@ export function TeamDetailsView({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     await persistTeam(false);
+  };
+
+  const handleConfirmCheckIn = async () => {
+    if (!activeTeam || creatingNew) return;
+    setSaving(true);
+    try {
+      await onConfirmCheckIn(activeTeam);
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : 'Could not confirm final check-in. Please retry.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleDelete = async () => {
@@ -782,7 +796,7 @@ export function TeamDetailsView({
                       <button
                         type="button"
                         disabled={saving}
-                        onClick={() => void persistTeam(true)}
+                        onClick={() => void handleConfirmCheckIn()
                         className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#3B6249] px-4 text-xs font-medium text-white transition-colors hover:bg-[#2F503B] disabled:opacity-60 whitespace-nowrap dark:bg-[#6FA684] dark:text-[#12100E] dark:hover:bg-[#82B696]"
                       >
                         <CheckCircle2 className="h-4 w-4" />
