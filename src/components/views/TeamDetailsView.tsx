@@ -796,7 +796,7 @@ export function TeamDetailsView({
                       <button
                         type="button"
                         disabled={saving}
-                        onClick={() => void handleConfirmCheckIn()
+                        onClick={() => void handleConfirmCheckIn()}
                         className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#3B6249] px-4 text-xs font-medium text-white transition-colors hover:bg-[#2F503B] disabled:opacity-60 whitespace-nowrap dark:bg-[#6FA684] dark:text-[#12100E] dark:hover:bg-[#82B696]"
                       >
                         <CheckCircle2 className="h-4 w-4" />
@@ -1280,7 +1280,7 @@ export function TeamDetailsView({
                   <button
                     type="button"
                     disabled={saving}
-                    onClick={() => void persistTeam(true)}
+                    onClick={() => creatingNew ? void persistTeam(true) : void handleConfirmCheckIn()}
                     className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#231F1D] px-5 text-xs font-medium text-white transition-colors hover:bg-[#3A322E] disabled:opacity-60 dark:bg-[#F5F1EB] dark:text-[#161311] dark:hover:bg-[#E5DDD3]"
                   >
                     <CheckCircle2 className="h-4 w-4" />
