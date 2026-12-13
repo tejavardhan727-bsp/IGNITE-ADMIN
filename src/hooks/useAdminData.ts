@@ -73,10 +73,8 @@ async function saveFinalistTeamRecord(team: TeamDoc, existingId?: string): Promi
     team_name: team.teamName,
     track: team.track,
     project_title: team.projectTitle,
-    project_summary: team.projectAbstract,
-    problem_statement: team.projectTitle,
+    problem_statement: team.projectAbstract || team.projectTitle,
     college_name: team.college,
-    department: team.department,
     registration_status: team.registrationStatus,
     checked_in: team.checkedIn,
     checked_in_at: team.checkedIn ? (team.checkedInAt || new Date().toISOString()) : null,
@@ -103,7 +101,7 @@ async function saveFinalistTeamRecord(team: TeamDoc, existingId?: string): Promi
   const response = await fetch(base, {
     method: 'POST',
     headers: { ...adminHeaders(token), Prefer: 'return=representation' },
-    body: JSON.stringify({ ...payload, team_slug: slug || `finalist-${Date.now()}`, display_order: 999, technologies: [] }),
+    body: JSON.stringify({ ...payload, team_slug: slug || `finalist-${Date.now()}`, display_order: 999 }),
   });
   if (!response.ok) throw new Error(`Could not create finalist team (${response.status}).`);
   const rows = await response.json();
@@ -403,7 +401,7 @@ export function useAdminData() {
             couponsIssued: Boolean(row.coupons_issued),
             registrationNotes: row.registration_notes || '',
             projectTitle: row.project_title || '',
-            projectAbstract: row.project_summary || '',
+            projectAbstract: row.problem_statement || '',
             memberCount: members.length,
             leaderName: leader?.member_name || '',
             leaderEmail: row.leader_email || '',
