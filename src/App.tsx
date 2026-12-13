@@ -433,6 +433,7 @@ export default function App() {
               onSelectTeam={setSelectedTeamId}
               onSaveTeam={data.saveTeam}
               onToggleCheckIn={data.toggleTeamCheckIn}
+              onConfirmCheckIn={data.confirmTeamCheckIn}
               onDeleteTeam={data.deleteTeam}
             />
           )}
